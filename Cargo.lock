@@ -6715,11 +6715,19 @@ dependencies = [
 name = "opendive-native"
 version = "0.1.5"
 dependencies = [
+ "dirs 7.0.0",
+ "dotenvy",
+ "futures",
+ "global-hotkey",
  "gpui-kit",
  "gpui_platform",
+ "open",
  "opendive-core",
  "opendive-model",
  "opendive-platform",
+ "opendive-whisper",
+ "sys-locale",
+ "time",
 ]
 
 [[package]]

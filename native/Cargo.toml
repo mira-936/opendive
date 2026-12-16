@@ -18,9 +18,21 @@ name = "opendive-native"
 path = "src/main.rs"
 
 [dependencies]
+dirs = "7"
+dotenvy.workspace = true
+# Answers from the threads that work come to the windows over its channel, which GPUI can wait on.
+futures = "0.3"
+# The shortcut that shows the panel, and Esc while a goal is worked on, heard from any program.
+global-hotkey = "0.8"
+# Opens the account page in the browser, and the folder of the log.
+open = "5"
 opendive-core.workspace = true
 opendive-model.workspace = true
 opendive-platform.workspace = true
+opendive-whisper.workspace = true
+# The languages of the computer, which speech written down on it is most likely in.
+sys-locale = "0.3"
+time = { version = "0.3", features = ["formatting"] }
 # GPUI and its components, as one kit. The default features add X11 and the web, which this app
 # does not use.
 gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component", "assets"] }

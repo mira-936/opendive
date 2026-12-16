@@ -11,6 +11,11 @@ impl Render for Panel {
 }
 
 fn main() {
+    // With no setup saved in the app, the keys of the model come from a `.env` file, here or in a
+    // folder above. None is fine: they may already be in the environment, and a goal says so when
+    // they are missing.
+    let _ = dotenvy::dotenv();
+
     gpui_kit::application().run(|cx: &mut App| {
         gpui_kit::init(cx);
         let bounds = Bounds::centered(None, size(px(400.), px(560.)), cx);

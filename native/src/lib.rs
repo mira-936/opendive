@@ -10,10 +10,14 @@
 pub mod companion;
 pub mod desktop;
 pub mod fakes;
+pub mod hotkeys;
+pub mod log;
 pub mod model_settings;
 pub mod models;
 pub mod panel;
+pub mod place;
 pub mod preview;
 pub mod shortcut;
 pub mod spent;
 pub mod steps;
+pub mod system;

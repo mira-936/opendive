@@ -337,3 +337,33 @@ fn says_a_yes_heard_while_nothing_waits_on_it_to_the_goal() {
     window.finish(Ending::Shown);
     assert_eq!(window.note(), format!("Listening. {DRY_RUN}"));
 }
+
+// The microphone opens a moment after the press, so a second press may come first.
+
+#[test]
+fn a_microphone_closed_before_it_opened_is_closed_as_soon_as_it_opens() {
+    let mut window = open();
+
+    window.panel.press_talk();
+    window.panel.press_talk();
+    window.settle();
+
+    assert_eq!(heard(&window), strings(&["listen", "stopListening", "stopListening"]));
+    assert_eq!(window.panel.voice(), Voice::Off);
+    assert_eq!(window.note(), DRY_RUN);
+}
+
+#[test]
+fn a_refusal_that_comes_after_the_microphone_was_closed_says_nothing() {
+    let desktop = FakeDesktop::default();
+    *desktop.no_microphone.borrow_mut() = "No microphone was found.".to_owned();
+    let mut window = start(desktop);
+
+    window.panel.press_talk();
+    window.panel.press_talk();
+    window.settle();
+
+    assert_eq!(heard(&window), strings(&["listen", "stopListening"]));
+    assert_eq!(window.note(), DRY_RUN);
+    assert!(!window.alert());
+}

@@ -405,14 +405,15 @@ impl Desktop for FakeDesktop {
         self.tell(Progress::Stopping);
     }
 
-    fn listen(&self) -> Result<bool, String> {
+    fn listen(&self) {
         self.request("listen");
         let refusal = self.no_microphone.borrow().clone();
-        if refusal.is_empty() {
+        let listened = if refusal.is_empty() {
             Ok(!self.no_voice.get())
         } else {
             Err(refusal)
-        }
+        };
+        self.answer(Message::Listened(listened));
     }
 
     /// Stays open until the test ends it with `voice_came` or `voice_failed`, also once it is

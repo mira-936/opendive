@@ -116,6 +116,9 @@ pub enum Message {
     Ollama(OllamaState),
     /// The answer to [`Desktop::get_voice`]: whether the voice file came, false when it was cancelled.
     Voice(Result<bool, String>),
+    /// The answer to [`Desktop::listen`]: whether the microphone is open, false when the voice file
+    /// must be downloaded first.
+    Listened(Result<bool, String>),
 }
 
 /// The panel's side of the app. The real one works on this computer; tests use
@@ -157,9 +160,10 @@ pub trait Desktop {
     fn approve(&self, id: u64);
     /// Ends the goal being worked on, before its next command.
     fn stop(&self);
-    /// Opens the microphone, which listens until [`Desktop::stop_listening`]. False, and it stays
-    /// closed, when the voice file must be downloaded first.
-    fn listen(&self) -> Result<bool, String>;
+    /// Opens the microphone, which listens until [`Desktop::stop_listening`]. Answered with
+    /// [`Message::Listened`]: false, and it stays closed, when the voice file must be downloaded
+    /// first. Reading the speech model off the disk takes a moment, so the window does not wait.
+    fn listen(&self);
     /// Downloads the voice file. How far it is comes as progress, and the end as [`Message::Voice`].
     fn get_voice(&self);
     fn cancel_voice(&self);

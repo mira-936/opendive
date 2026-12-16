@@ -437,6 +437,7 @@ impl Panel {
                     page.ollama_answered(state);
                 }
             }
+            Message::Listened(listened) => self.listened(listened),
             Message::Voice(voice) => self.voice_came(voice),
         }
     }
@@ -735,7 +736,19 @@ impl Panel {
         self.voice = Voice::Listening;
         self.error.clear();
         self.offer = None;
-        match self.desktop.listen() {
+        self.desktop.listen();
+    }
+
+    /// The microphone opened, or did not. It may have been closed again by a press in between: then
+    /// what opened is closed at once, or it would listen with nobody knowing.
+    fn listened(&mut self, listened: Result<bool, String>) {
+        if self.voice == Voice::Off {
+            if listened == Ok(true) {
+                self.desktop.stop_listening();
+            }
+            return;
+        }
+        match listened {
             Ok(true) => {}
             Ok(false) => {
                 self.voice = Voice::Off;

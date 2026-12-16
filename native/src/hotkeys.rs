@@ -1,0 +1,199 @@
+//! The keys heard anywhere on the computer: the shortcut that shows the panel, which can be changed
+//! in the settings, and Esc, which stops the goal being worked on.
+//!
+//! Another program may hold the same keys. Then the shortcut does nothing, the settings say so, and
+//! the tray icon still shows the panel. Esc is held only while a goal is worked on: the rest of the
+//! time it belongs to whatever program is in front.
+
+use std::cell::Cell;
+use std::path::PathBuf;
+
+use global_hotkey::hotkey::{Code, HotKey, Modifiers};
+use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
+use opendive_model::shortcut;
+
+use crate::desktop::Summon;
+
+pub const MAC: bool = cfg!(target_os = "macos");
+
+/// What a press of one of these keys asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pressed {
+    /// The shortcut: show the panel, or hide it.
+    Summon,
+    /// Esc: stop the goal.
+    Stop,
+}
+
+/// Beside Ctrl+Space, which is the microphone while the panel is in front. Ctrl+Space itself
+/// switches keyboards on many computers, and Alt+Space opens the menu of a window on Windows.
+pub fn usual() -> HotKey {
+    HotKey::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space)
+}
+
+pub fn stop_key() -> HotKey {
+    HotKey::new(None, Code::Escape)
+}
+
+#[derive(Clone, Copy)]
+struct Chosen {
+    shortcut: HotKey,
+    taken: bool,
+}
+
+impl Chosen {
+    fn shown(self) -> Summon {
+        Summon {
+            keys: label(self.shortcut, MAC),
+            taken: self.taken,
+            usual: self.shortcut == usual(),
+        }
+    }
+}
+
+/// The keys this app holds. They are the system's to give, so this lives on the thread that draws
+/// the windows, and what is pressed is told from whichever thread hears it.
+pub struct Keys {
+    /// Nothing where the system lends no keys: then the shortcut is taken, and Esc never stops a goal.
+    manager: Option<GlobalHotKeyManager>,
+    chosen: Cell<Chosen>,
+    /// The file the shortcut is saved in, which is the file of the settings.
+    file: PathBuf,
+    /// Whether Esc is held now.
+    esc: Cell<bool>,
+}
+
+impl Keys {
+    /// Takes the saved shortcut, or the usual one. Each press of a key held here is told to `pressed`.
+    pub fn start(file: PathBuf, pressed: impl Fn(Pressed) + Send + Sync + 'static) -> Self {
+        let stop = stop_key().id();
+        GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+            if event.state() == HotKeyState::Pressed {
+                pressed(if event.id() == stop { Pressed::Stop } else { Pressed::Summon });
+            }
+        }));
+        let manager = GlobalHotKeyManager::new().ok();
+        let saved = shortcut::read(&file);
+        let shortcut = saved.and_then(|keys| read(&keys, MAC).ok()).unwrap_or_else(usual);
+        let taken = manager.as_ref().is_none_or(|manager| manager.register(shortcut).is_err());
+        Self {
+            manager,
+            chosen: Cell::new(Chosen { shortcut, taken }),
+            file,
+            esc: Cell::new(false),
+        }
+    }
+
+    pub fn now(&self) -> Summon {
+        self.chosen.get().shown()
+    }
+
+    /// Changes the shortcut and saves it. The old one is let go only once the new one is held and
+    /// saved, so a refusal leaves everything as it was.
+    pub fn change(&self, keys: Option<&str>) -> Result<Summon, String> {
+        let shortcut = keys.map_or_else(|| Ok(usual()), |keys| read(keys, MAC))?;
+        let old = self.chosen.get();
+        if shortcut == old.shortcut && !old.taken {
+            return Ok(old.shown());
+        }
+        let taken = || format!("{} is taken by another program.", label(shortcut, MAC));
+        let manager = self.manager.as_ref().ok_or_else(taken)?;
+        manager.register(shortcut).map_err(|_| taken())?;
+        let kept = (shortcut != usual()).then(|| shortcut.to_string());
+        if let Err(error) = shortcut::save(&self.file, kept.as_deref()) {
+            let _ = manager.unregister(shortcut);
+            return Err(format!("The shortcut could not be saved: {error}"));
+        }
+        if !old.taken {
+            let _ = manager.unregister(old.shortcut);
+        }
+        let new = Chosen { shortcut, taken: false };
+        self.chosen.set(new);
+        Ok(new.shown())
+    }
+
+    /// Takes Esc for a goal. Another program may already hold it: then the goal goes on without it,
+    /// and the answer is false.
+    pub fn hold_esc(&self) -> bool {
+        if !self.esc.get() {
+            let held = self.manager.as_ref().is_some_and(|manager| manager.register(stop_key()).is_ok());
+            self.esc.set(held);
+        }
+        self.esc.get()
+    }
+
+    /// Gives Esc back once the goal has ended, however it ended.
+    pub fn give_back_esc(&self) {
+        if self.esc.replace(false)
+            && let Some(manager) = &self.manager
+        {
+            // If it cannot be given back now, it is when the app closes.
+            let _ = manager.unregister(stop_key());
+        }
+    }
+}
+
+/// Reads keys such as `ctrl+shift+Space`, or says why they cannot be the shortcut.
+pub fn read(keys: &str, mac: bool) -> Result<HotKey, &'static str> {
+    let shortcut: HotKey = keys.parse().map_err(|_| "That key cannot be used.")?;
+    if shortcut.key == Code::Escape {
+        return Err("Esc is kept for stopping a goal.");
+    }
+    // Shift and a letter is only a capital letter.
+    if !shortcut.mods.intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER) {
+        return Err(if mac { "Add Cmd, Ctrl or Option." } else { "Add Ctrl or Alt." });
+    }
+    if shortcut == HotKey::new(Some(Modifiers::CONTROL), Code::Space) {
+        return Err("Ctrl+Space is the microphone.");
+    }
+    if is_reserved(shortcut, mac) {
+        return Err(if mac { "macOS needs that one." } else { "Windows needs that one." });
+    }
+    Ok(shortcut)
+}
+
+/// Whether the system, or copying and pasting in every program, depends on these keys.
+fn is_reserved(shortcut: HotKey, mac: bool) -> bool {
+    const CTRL: Modifiers = Modifiers::CONTROL;
+    const ALT: Modifiers = Modifiers::ALT;
+    const SHIFT: Modifiers = Modifiers::SHIFT;
+    const CMD: Modifiers = Modifiers::SUPER;
+    let HotKey { mods, key, .. } = shortcut;
+    let editing = matches!(key, Code::KeyA | Code::KeyC | Code::KeyS | Code::KeyV | Code::KeyX | Code::KeyZ);
+    if mac {
+        let cmd = editing || matches!(key, Code::Space | Code::Tab | Code::KeyH | Code::KeyM | Code::KeyQ | Code::KeyW);
+        return (mods == CMD && cmd)
+            || (mods == CMD | SHIFT && matches!(key, Code::Tab | Code::KeyQ | Code::Digit3 | Code::Digit4 | Code::Digit5))
+            || (mods == CMD | CTRL && key == Code::KeyQ)
+            || (mods == CMD | ALT && key == Code::Space)
+            || (mods == CTRL | ALT && key == Code::Space);
+    }
+    // Windows keeps every shortcut with its own key for itself.
+    mods.contains(CMD)
+        || (mods == CTRL && editing)
+        || (mods.contains(ALT) && key == Code::Tab)
+        || (mods == ALT && key == Code::F4)
+        || (mods == CTRL | ALT && key == Code::Delete)
+}
+
+/// The shortcut in the words on the keys.
+pub fn label(shortcut: HotKey, mac: bool) -> String {
+    let names = [
+        (Modifiers::CONTROL, "Ctrl"),
+        (Modifiers::ALT, if mac { "Option" } else { "Alt" }),
+        (Modifiers::SHIFT, "Shift"),
+        (Modifiers::SUPER, if mac { "Cmd" } else { "Win" }),
+    ];
+    let key = shortcut.key.to_string();
+    let key = ["Key", "Digit", "Arrow"]
+        .into_iter()
+        .find_map(|kind| key.strip_prefix(kind))
+        .unwrap_or(&key);
+    let mut words: Vec<&str> = names
+        .into_iter()
+        .filter(|(held, _)| shortcut.mods.contains(*held))
+        .map(|(_, name)| name)
+        .collect();
+    words.push(key);
+    words.join("+")
+}
