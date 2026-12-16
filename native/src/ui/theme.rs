@@ -1,5 +1,5 @@
-//! The colours of the panel and the overlay: quiet neutral greys with one blue, light or dark as
-//! the system is. They are the ones `app/src/styles/tokens.css` names.
+//! The colours of the panel and the overlay: the system's own greys for windows and controls, light
+//! or dark as the system is, with the one blue of `app/src/styles/tokens.css`.
 
 use gpui_kit::{Hsla, WindowAppearance, rgb, rgba};
 
@@ -46,14 +46,14 @@ impl Colors {
 
     fn light() -> Self {
         Self {
-            ground: rgb(0xececee).into(),
-            sheet: rgb(0xfbfbfb).into(),
+            ground: rgb(0xececec).into(),
+            sheet: rgb(0xf5f5f5).into(),
             surface: rgb(0xffffff).into(),
-            muted: rgb(0xf1f1f3).into(),
+            muted: rgb(0xe4e4e6).into(),
             foreground: rgb(0x18181b).into(),
             muted_foreground: rgb(0x6e6e76).into(),
             ink_quiet: rgb(0x8e8e93).into(),
-            border: rgba(0x00000014).into(),
+            border: rgba(0x0000001a).into(),
             ink: rgb(0x18181b).into(),
             ink_hover: rgb(0x27272a).into(),
             ink_foreground: rgb(0xffffff).into(),
@@ -70,24 +70,24 @@ impl Colors {
 
     fn dark() -> Self {
         Self {
-            ground: rgb(0x050506).into(),
-            sheet: rgb(0x0f0f11).into(),
-            surface: rgb(0x151517).into(),
-            muted: rgb(0x1c1c1f).into(),
+            ground: rgb(0x1e1e1e).into(),
+            sheet: rgb(0x262626).into(),
+            surface: rgb(0x2a2a2a).into(),
+            muted: rgb(0x353537).into(),
             foreground: rgb(0xf5f5f7).into(),
             muted_foreground: rgb(0x909096).into(),
             ink_quiet: rgb(0x7c7c82).into(),
-            border: rgba(0xffffff17).into(),
+            border: rgba(0xffffff1f).into(),
             ink: rgb(0xf5f5f7).into(),
             ink_hover: rgb(0xffffff).into(),
             ink_foreground: rgb(0x18181b).into(),
             primary: rgb(0x3b66f0).into(),
-            primary_soft: rgb(0x1a2240).into(),
+            primary_soft: rgb(0x22304f).into(),
             primary_text: rgb(0x84a8ff).into(),
             success: rgb(0x45d483).into(),
             warning: rgb(0xf7b955).into(),
             danger: rgb(0xff6166).into(),
-            danger_soft: rgb(0x2e1415).into(),
+            danger_soft: rgb(0x3a1e1f).into(),
             dark: true,
         }
     }

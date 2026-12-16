@@ -5,7 +5,7 @@ use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 use crate::log;
-use crate::system::{Signal, Signals, Tray};
+use crate::system::{Choice, Signal, Signals};
 
 const SHOW: &str = "show";
 const STOP: &str = "stop";
@@ -47,14 +47,14 @@ impl TrayMenu {
         };
         let menu_signals = signals.clone();
         MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
-            let tray = match event.id().as_ref() {
-                SHOW => Tray::Show,
-                STOP => Tray::Stop,
-                SETTINGS => Tray::Settings,
-                QUIT => Tray::Quit,
+            let choice = match event.id().as_ref() {
+                SHOW => Choice::Show,
+                STOP => Choice::Stop,
+                SETTINGS => Choice::Settings,
+                QUIT => Choice::Quit,
                 _ => return,
             };
-            menu_signals.send(Signal::Tray(tray));
+            menu_signals.send(Signal::Choose(choice));
         }));
         let icon_signals = signals.clone();
         TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
@@ -64,7 +64,7 @@ impl TrayMenu {
                 ..
             } = event
             {
-                icon_signals.send(Signal::Tray(Tray::Toggle));
+                icon_signals.send(Signal::Choose(Choice::Toggle));
             }
         }));
         Some(Self {

@@ -7,7 +7,7 @@ use std::rc::Rc;
 use futures::StreamExt;
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, AsyncApp, Bounds, Entity, Task, TitlebarOptions, WindowBackgroundAppearance, WindowBounds,
-    WindowHandle, WindowKind, WindowOptions, point, px, size,
+    WindowHandle, WindowKind, WindowOptions, px, size,
 };
 
 use crate::companion::Companion;
@@ -15,9 +15,10 @@ use crate::desktop::{Desktop, Message, Opening};
 use crate::hotkeys::{MAC, Pressed};
 use crate::panel::Panel;
 use crate::place::{JUST_LEFT, Next, next};
-use crate::system::{Folders, Signal, Signals, SystemDesktop, Tray, start_log};
+use crate::system::{Choice, Folders, Signal, Signals, SystemDesktop, start_log};
 use crate::tray::TrayMenu;
 use crate::ui::assets::Assets;
+use crate::ui::menus;
 use crate::ui::overlay_view::OverlayView;
 use crate::ui::panel_view::{Left, PanelView};
 use crate::ui::theme::FONT;
@@ -38,7 +39,7 @@ pub fn run() {
     let reopened = signals.clone();
     let application = gpui_kit::application().with_assets(Assets);
     // The icon in the Dock brings a hidden panel back.
-    application.on_reopen(move |_| reopened.send(Signal::Tray(Tray::Show)));
+    application.on_reopen(move |_| reopened.send(Signal::Choose(Choice::Show)));
     application.run(move |cx: &mut App| {
         gpui_kit::init(cx);
         let theme = gpui_kit::component::Theme::global_mut(cx);
@@ -46,6 +47,7 @@ pub fn run() {
         theme.mono_font_family = FONT.into();
         gpui_kit::component::Theme::sync_system_appearance(None, cx);
 
+        menus::start(&signals, cx);
         let desktop = Rc::new(SystemDesktop::new(folders, signals.clone()));
         let tray = TrayMenu::open(&signals);
         let overlay = open_overlay(cx);
@@ -88,27 +90,18 @@ pub fn run() {
     });
 }
 
-/// The panel, at the size it always has, with the system's own buttons to close and minimize it.
-/// On macOS they sit in the panel's top row, which the panel draws; on Windows the system draws the
-/// whole title bar.
+/// The panel: an ordinary window of the system, with its title bar, its buttons and its edges to
+/// make it larger, down to the size it opens at less a little.
 fn panel_options(cx: &App) -> WindowOptions {
-    let titlebar = if MAC {
-        TitlebarOptions {
-            title: Some("opendive".into()),
-            appears_transparent: true,
-            traffic_light_position: Some(point(px(18.), px(17.))),
-        }
-    } else {
-        TitlebarOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(400.), px(560.)), cx))),
+        window_min_size: Some(size(px(340.), px(440.))),
+        titlebar: Some(TitlebarOptions {
             title: Some("opendive".into()),
             appears_transparent: false,
             traffic_light_position: None,
-        }
-    };
-    WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(400.), px(560.)), cx))),
-        titlebar: Some(titlebar),
-        is_resizable: false,
+        }),
+        is_resizable: true,
         is_minimizable: true,
         focus: true,
         show: true,
@@ -164,8 +157,13 @@ impl Shell {
     fn take(&mut self, signal: Signal, cx: &mut AsyncApp) -> bool {
         match signal {
             Signal::Panel(message) => {
-                if matches!(message, Message::Sent(_)) {
-                    self.desktop.ended();
+                match &message {
+                    Message::Sent(_) => self.desktop.ended(),
+                    Message::Newer(Some(newer)) => {
+                        let newer = newer.clone();
+                        cx.update(|cx| menus::set(Some(&newer), cx));
+                    }
+                    _ => {}
                 }
                 self.tell(message, cx);
             }
@@ -189,21 +187,27 @@ impl Shell {
                     tray.working(working);
                 }
             }
-            Signal::Key(Pressed::Stop) | Signal::Tray(Tray::Stop) => self.desktop.ask_to_stop(),
+            Signal::Key(Pressed::Stop) | Signal::Choose(Choice::Stop) => self.desktop.ask_to_stop(),
             Signal::Key(Pressed::Summon) => self.toggle(false, cx),
-            Signal::Tray(Tray::Toggle) => {
+            Signal::Choose(Choice::Toggle) => {
                 let just_left = self.left.get().is_some_and(|left| left.elapsed() < JUST_LEFT);
                 self.toggle(just_left, cx);
             }
-            Signal::Tray(Tray::Show) => self.show(cx),
-            Signal::Tray(Tray::Settings) => {
+            Signal::Choose(Choice::Show) => self.show(cx),
+            Signal::Choose(Choice::Settings) => {
                 self.show(cx);
                 self.tell(Message::Opened(Opening::Settings), cx);
+            }
+            Signal::Choose(Choice::Update) => {
+                let view = self.view.clone();
+                let _ = self
+                    .window
+                    .update(cx, |_, window, cx| view.update(cx, |view, cx| view.get_update(window, cx)));
             }
             Signal::Minimize => {
                 let _ = self.window.update(cx, |_, window, _| window.minimize_window());
             }
-            Signal::Tray(Tray::Quit) | Signal::Close => return false,
+            Signal::Choose(Choice::Quit) | Signal::Close => return false,
         }
         true
     }

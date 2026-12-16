@@ -60,22 +60,24 @@ pub enum Signal {
     Working(bool),
     /// A key held by the app was pressed, anywhere on the computer.
     Key(Pressed),
-    /// The tray icon was pressed, or something chosen from its menu.
-    Tray(Tray),
+    /// Something chosen from the tray icon, its menu or the app's menu.
+    Choose(Choice),
     /// The panel's own buttons.
     Minimize,
     /// Closing the panel ends the app, and with it whatever it was doing.
     Close,
 }
 
-/// What the tray icon asks for.
+/// What the tray icon, its menu or the app's menu asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tray {
-    /// The icon itself: shows the panel, or hides it.
+pub enum Choice {
+    /// The tray icon itself: shows the panel, or hides it.
     Toggle,
     Show,
     Stop,
     Settings,
+    /// Opens the account page, where the newer version is.
+    Update,
     Quit,
 }
 

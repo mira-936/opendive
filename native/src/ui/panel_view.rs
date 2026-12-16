@@ -11,8 +11,8 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Animation, AnimationExt, AnyElement, BoxShadow, ClickEvent, Context, Entity, FontWeight, Hsla, Image, ImageFormat, KeyDownEvent,
-    ModifiersChangedEvent, MouseButton, MouseDownEvent, ObjectFit, Pixels, ScrollHandle, SharedString, Stateful, Subscription,
-    Transformation, Window, canvas, div, img, percentage, px, svg,
+    ModifiersChangedEvent, MouseButton, MouseDownEvent, ObjectFit, Pixels, ScrollHandle, SharedString, Stateful, Subscription, Window,
+    canvas, div, img, px,
 };
 
 use crate::desktop::{Message, Mode, Shot, Spot};
@@ -20,16 +20,10 @@ use crate::model_settings::{CUSTOM, PROVIDERS, Said};
 use crate::panel::{Answer, Entry, Offer, Page, Panel, Voice, is_spoken};
 use crate::preview::{Area, frame_point};
 use crate::steps::{step_place, step_title};
-use crate::ui::assets::icon;
 use crate::ui::keys::{Held, let_go, modifier, press_of};
+use crate::ui::menus::{Minimize, Zoom};
 use crate::ui::theme::{Colors, FONT};
 use opendive_core::Command;
-
-/// Room on the left of the top row for the system's close, minimize and zoom buttons on macOS.
-pub const TRAFFIC_LIGHTS: f32 = 84.;
-
-/// How the picture of the screen is kept: 16 by 9, as wide as the panel.
-const PICTURE_HEIGHT: f32 = 211.5;
 
 /// When the panel last lost the keyboard, for the tray icon: see [`crate::place::JUST_LEFT`].
 pub type Left = Rc<Cell<Option<Instant>>>;
@@ -256,30 +250,23 @@ impl PanelView {
 
     // What is drawn.
 
-    /// The top of the window. The system draws its own buttons to close and minimize it: on macOS
-    /// they sit in this row, which is dragged to move the window, and on Windows they are in the
-    /// system's title bar above it, which also says the app's name.
-    fn title_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// On Windows, a row under the system's title bar for the settings, which macOS has in the app's
+    /// menu, and for the newer version.
+    fn tool_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let c = self.colors;
-        let mut bar = div().id("title-bar").flex_shrink_0().flex().items_center().gap(px(8.)).pr(px(8.));
-        if cfg!(target_os = "macos") {
-            let drag = |_: &MouseDownEvent, window: &mut Window, _: &mut gpui_kit::App| window.start_window_move();
-            bar = bar.h(px(48.)).pl(px(TRAFFIC_LIGHTS)).on_mouse_down(MouseButton::Left, drag).child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(logo(c, 18.))
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("opendive")),
-            );
-        } else {
-            bar = bar.h(px(40.)).pl(px(12.));
-        }
-        bar = bar.child(div().flex_1());
+        let mut bar = div()
+            .id("tool-bar")
+            .h(px(40.))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(8.))
+            .child(div().flex_1());
         if let Some(newer) = self.panel.newer() {
             bar = bar.child(
-                stop_drag(div().id("newer"))
-                    .mr(px(4.))
+                div()
+                    .id("newer")
                     .h(px(28.))
                     .flex()
                     .items_center()
@@ -293,24 +280,26 @@ impl PanelView {
                     .text_color(c.muted_foreground)
                     .hover(move |style| style.text_color(c.foreground))
                     .on_click(self.on(cx, Panel::get_update))
-                    .child(newer)
-                    .child(glyph("arrow-up-right", 13., c.muted_foreground)),
+                    .child(newer),
             );
         }
         let settings_locked = self.panel.settings_locked();
-        bar.child(window_button(
+        bar.child(text_button(
             "settings",
-            "settings",
-            14.,
+            "Settings",
             c,
-            false,
             !settings_locked,
             self.on(cx, Panel::press_settings),
         ))
     }
 
+    /// The account page, from the app's menu.
+    pub fn get_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.act(window, cx, Panel::get_update);
+    }
+
     fn main(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut body = div().flex_1().min_h_0().flex().flex_col().px(px(12.)).pb(px(12.));
+        let mut body = div().flex_1().min_h_0().flex().flex_col().px(px(12.)).pt(px(8.)).pb(px(12.));
         if let Some((shot, looking, aim)) = self.panel.screen() {
             body = body.child(self.screen(shot, looking, aim, cx));
         }
@@ -339,12 +328,13 @@ impl PanelView {
             .id("screen")
             .relative()
             .w_full()
-            .h(px(PICTURE_HEIGHT))
+            .aspect_ratio(16. / 9.)
             .flex_shrink_0()
             .overflow_hidden()
-            .rounded(px(12.))
+            .rounded(px(10.))
             .bg(c.sheet)
-            .shadow(raised(c));
+            .border_1()
+            .border_color(c.border);
         match (shot, &self.picture) {
             (Some(shot), Some((_, image))) => {
                 let area = self.picture_area.clone();
@@ -376,17 +366,20 @@ impl PanelView {
                         .absolute()
                         .right(px(8.))
                         .bottom(px(8.))
-                        .size(px(32.))
+                        .h(px(26.))
+                        .px(px(10.))
                         .flex()
                         .items_center()
-                        .justify_center()
-                        .rounded(px(10.))
+                        .rounded(px(7.))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(Hsla::white())
                         .bg(Hsla::black().opacity(0.55))
                         .hover(|style| style.bg(Hsla::black().opacity(0.7)))
                         .when(looking, |button| button.opacity(0.6))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .when(!looking, |button| button.on_click(self.on(cx, Panel::look)))
-                        .child(glyph("scan-eye", 15., Hsla::white())),
+                        .child("Look Again"),
                 );
             }
             _ => {
@@ -395,11 +388,7 @@ impl PanelView {
                         .flex()
                         .flex_col()
                         .items_center()
-                        .child(
-                            button("look", self.panel.look_label(), true, !looking, c)
-                                .child(glyph("scan-eye", 14., c.ink_foreground))
-                                .on_click(self.on(cx, Panel::look)),
-                        )
+                        .child(button("look", self.panel.look_label(), true, !looking, c).on_click(self.on(cx, Panel::look)))
                         .child(
                             div()
                                 .mt(px(12.))
@@ -441,12 +430,7 @@ impl PanelView {
         }
         let status = self.panel.status();
         if !status.is_empty() {
-            list = list.child(
-                row()
-                    .text_color(c.muted_foreground)
-                    .child(spinner("status-spinner", 14., c.ink_quiet))
-                    .child(status),
-            );
+            list = list.child(row().text_color(c.muted_foreground).child(format!("{status}…")));
         }
         list
     }
@@ -479,9 +463,10 @@ impl PanelView {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .rounded(px(16.))
+            .rounded(px(12.))
             .bg(c.surface)
-            .shadow(float(c))
+            .border_1()
+            .border_color(c.border)
             .text_size(px(12.));
         match offer {
             Offer::Asked => card.child("Whisper speech model, 60 MB. Runs only on this computer.").child(
@@ -523,20 +508,19 @@ impl PanelView {
         let c = self.colors;
         let panel = &self.panel;
         let voice = panel.voice();
-        let talk = {
-            let talk = square_button("talk", false, c).on_click(self.on(cx, Panel::press_talk));
-            match voice {
-                Voice::Off => talk.child(glyph("mic", 18., c.foreground)),
-                Voice::Listening => talk
-                    .bg(c.danger)
-                    .hover(move |style| style.bg(c.danger))
-                    .child(glyph("mic", 18., Hsla::white())),
-                Voice::Writing => talk
-                    .bg(c.danger)
-                    .hover(move |style| style.bg(c.danger))
-                    .child(spinner("writing", 16., Hsla::white())),
-            }
-        };
+        // The microphone: pressed once to say things instead of writing them, and again to stop.
+        let talk = match voice {
+            Voice::Off => button("talk", "Talk", false, true, c),
+            Voice::Listening => button("talk", "Listening", false, true, c)
+                .bg(c.danger)
+                .text_color(Hsla::white())
+                .hover(move |style| style.bg(c.danger)),
+            Voice::Writing => button("talk", "Writing…", false, true, c)
+                .bg(c.danger)
+                .text_color(Hsla::white())
+                .hover(move |style| style.bg(c.danger)),
+        }
+        .on_click(self.on(cx, Panel::press_talk));
         let mut buttons = div()
             .mt(px(4.))
             .flex()
@@ -554,7 +538,8 @@ impl PanelView {
                 |panel, mode| panel.change_mode(mode),
             ))
             .child(div().flex_1().min_w_0().flex().justify_end().child({
-                let model = stop_drag(div().id("model"))
+                let model = div()
+                    .id("model")
                     .max_w_full()
                     .overflow_hidden()
                     .whitespace_nowrap()
@@ -580,9 +565,7 @@ impl PanelView {
             }))
             .child(talk);
         if let Some(can_stop) = panel.stop_button() {
-            let stop = square_button("stop", false, c)
-                .when(!can_stop, |stop| stop.opacity(0.5))
-                .child(glyph("square-filled", 13., c.foreground));
+            let stop = button("stop", "Stop", false, can_stop, c);
             buttons = buttons.child(if can_stop {
                 stop.on_click(self.on(cx, Panel::press_stop))
             } else {
@@ -590,9 +573,7 @@ impl PanelView {
             });
         }
         let can_send = panel.can_send();
-        let send = square_button("send", true, c)
-            .when(!can_send, |send| send.opacity(0.5))
-            .child(glyph("arrow-up", 19., c.ink_foreground));
+        let send = button("send", panel.send_label(), true, can_send, c);
         buttons = buttons.child(if can_send {
             send.on_click(self.on(cx, Panel::submit))
         } else {
@@ -611,10 +592,11 @@ impl PanelView {
             .flex_shrink_0()
             .child(
                 div()
-                    .rounded(px(16.))
+                    .rounded(px(12.))
                     .bg(c.surface)
                     .p(px(8.))
-                    .shadow(float(c))
+                    .border_1()
+                    .border_color(c.border)
                     .child(
                         div()
                             .h(px(36.))
@@ -644,7 +626,7 @@ impl PanelView {
             .items_center()
             .gap(px(4.))
             .pb(px(8.))
-            .child(window_button("back", "arrow-left", 15., c, false, true, self.on(cx, back)))
+            .child(text_button("back", "Back", c, true, self.on(cx, back)))
             .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(title))
     }
 
@@ -658,23 +640,27 @@ impl PanelView {
         } else {
             "None yet".to_owned()
         };
-        let mut card = div().rounded(px(16.)).bg(c.surface).shadow(float(c)).overflow_hidden().child(
-            div()
-                .id("model-row")
-                .hover(move |style| style.bg(c.muted))
-                .on_click(self.on(cx, Panel::open_model_from_settings))
-                .child(setting_row("Model", &model, "", c).child(glyph("chevron-right", 15., c.muted_foreground))),
-        );
+        let mut card = div()
+            .rounded(px(12.))
+            .bg(c.surface)
+            .border_1()
+            .border_color(c.border)
+            .overflow_hidden()
+            .child(
+                div()
+                    .id("model-row")
+                    .hover(move |style| style.bg(c.muted))
+                    .on_click(self.on(cx, Panel::open_model_from_settings))
+                    .child(setting_row("Model", &model, "", c).child(div().text_size(px(12.)).text_color(c.primary_text).child("Change…"))),
+            );
         let shortcut = &settings.shortcut;
         if shortcut.shown() {
             let mut row = setting_row("Shortcut", "Shows or hides opendive", shortcut.note(), c);
             if shortcut.offers_default() {
-                row = row.child(window_button(
+                row = row.child(text_button(
                     "default-shortcut",
-                    "rotate-ccw",
-                    13.,
+                    "Use Default",
                     c,
-                    false,
                     true,
                     self.on(cx, |panel| {
                         if let Some(settings) = panel.settings_mut() {
@@ -702,6 +688,7 @@ impl PanelView {
             .min_h_0()
             .overflow_y_scroll()
             .px(px(12.))
+            .pt(px(8.))
             .pb(px(12.))
             .child(self.page_header("Settings", cx, Panel::back))
             .child(card)
@@ -717,10 +704,11 @@ impl PanelView {
             .flex()
             .flex_col()
             .gap(px(16.))
-            .rounded(px(16.))
+            .rounded(px(12.))
             .bg(c.surface)
             .p(px(16.))
-            .shadow(float(c))
+            .border_1()
+            .border_color(c.border)
             .child(choice(
                 "provider",
                 &PROVIDERS,
@@ -815,6 +803,7 @@ impl PanelView {
             .min_h_0()
             .overflow_y_scroll()
             .px(px(12.))
+            .pt(px(8.))
             .pb(px(12.))
             .child(self.page_header("Model", cx, Panel::leave_model_settings))
             .child(form)
@@ -864,14 +853,15 @@ impl PanelView {
                     }))
                 })
                 .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(shown))
-                .child(glyph("chevron-down", 14., c.muted_foreground)),
+                .child(div().text_color(c.muted_foreground).child("⌄")),
         );
         if self.picking {
             let mut options = div()
                 .mt(px(4.))
                 .rounded(px(9.))
                 .bg(c.surface)
-                .shadow(float(c))
+                .border_1()
+                .border_color(c.border)
                 .py(px(4.))
                 .flex()
                 .flex_col();
@@ -923,7 +913,9 @@ impl Render for PanelView {
             .text_size(px(13.))
             .capture_key_down(cx.listener(Self::key_down))
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
-            .child(self.title_bar(cx))
+            .on_action(|_: &Minimize, window, _| window.minimize_window())
+            .on_action(|_: &Zoom, window, _| window.zoom_window())
+            .when(!cfg!(target_os = "macos"), |panel| panel.child(self.tool_bar(cx)))
             .child(page)
     }
 }
@@ -956,60 +948,31 @@ fn area_of(bounds: gpui_kit::Bounds<Pixels>) -> Area {
     }
 }
 
-/// The mark: a pointer diving down and to the left.
-pub fn logo(c: Colors, size: f32) -> impl IntoElement {
-    div()
-        .size(px(size))
-        .flex_shrink_0()
-        .rounded(px(size / 4.))
-        .bg(c.primary)
-        .child(svg().path(icon("logo-pointer")).size(px(size)).text_color(Hsla::white()))
-}
-
-fn glyph(name: &str, size: f32, color: Hsla) -> impl IntoElement {
-    svg().path(icon(name)).size(px(size)).flex_shrink_0().text_color(color)
-}
-
-/// A small ring that turns: the model is being asked, or what was said is written down.
-fn spinner(id: &'static str, size: f32, color: Hsla) -> impl IntoElement {
-    svg()
-        .path(icon("loader-circle"))
-        .size(px(size))
-        .flex_shrink_0()
-        .text_color(color)
-        .with_animation(id, Animation::new(Duration::from_millis(800)).repeat(), |ring, delta| {
-            ring.with_transformation(Transformation::rotate(percentage(delta)))
-        })
-}
-
-/// A mouse press on it is not the start of dragging the window.
-fn stop_drag(element: Stateful<gpui_kit::Div>) -> Stateful<gpui_kit::Div> {
-    element.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-}
-
-fn window_button(
+/// A button that is only its words, as in the system's own toolbars.
+fn text_button(
     id: &'static str,
-    name: &'static str,
-    size: f32,
+    label: &'static str,
     c: Colors,
-    danger: bool,
     enabled: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui_kit::App) + 'static,
 ) -> impl IntoElement {
-    let button = stop_drag(div().id(id))
-        .size(px(32.))
-        .flex_shrink_0()
+    let button = div()
+        .id(id)
+        .h(px(28.))
+        .px(px(8.))
         .flex()
+        .flex_shrink_0()
         .items_center()
-        .justify_center()
-        .rounded(px(8.))
-        .child(glyph(name, size, c.muted_foreground));
-    if !enabled {
-        return button.opacity(0.4);
+        .rounded(px(6.))
+        .text_size(px(13.))
+        .text_color(c.primary_text)
+        .whitespace_nowrap()
+        .child(label);
+    if enabled {
+        button.hover(move |style| style.bg(c.muted)).on_click(on_click)
+    } else {
+        button.opacity(0.4)
     }
-    button
-        .hover(move |style| if danger { style.bg(c.danger_soft) } else { style.bg(c.muted) })
-        .on_click(on_click)
 }
 
 /// A button: ink for the one main action in view, plain for the rest.
@@ -1043,27 +1006,6 @@ fn button(id: impl Into<SharedString>, label: &str, ink: bool, enabled: bool, c:
             .when(enabled, |b| b.hover(move |style| style.bg(c.muted)))
     };
     if enabled { button } else { button.opacity(0.5) }
-}
-
-/// A square button that holds one icon.
-fn square_button(id: &'static str, ink: bool, c: Colors) -> Stateful<gpui_kit::Div> {
-    let button = div()
-        .id(id)
-        .size(px(36.))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(11.));
-    if ink {
-        button.bg(c.ink).hover(move |style| style.bg(c.ink_hover))
-    } else {
-        button
-            .bg(c.surface)
-            .border_1()
-            .border_color(c.border)
-            .hover(move |style| style.bg(c.muted))
-    }
 }
 
 /// A few choices side by side, with the picked one raised.
@@ -1126,23 +1068,19 @@ fn entry_line(entry: &Entry, c: Colors) -> impl IntoElement {
     match entry {
         Entry::Step(step) => {
             let spoken = is_spoken(&step.command);
-            let (name, color) = match &step.command {
-                Command::Done { .. } => ("check", c.success),
-                Command::Ask { .. } => ("circle-question-mark", c.warning),
-                Command::Move { .. } => ("mouse-pointer-2", c.ink_quiet),
-                Command::Click { .. } => ("mouse-pointer-click", c.ink_quiet),
-                Command::Drag { .. } => ("hand-grab", c.ink_quiet),
-                Command::Scroll { .. } => ("mouse", c.ink_quiet),
-                Command::Type { .. } | Command::Key { .. } => ("keyboard", c.ink_quiet),
-                Command::Open { .. } => ("app-window", c.ink_quiet),
-                Command::Wait { .. } => ("timer", c.ink_quiet),
+            // Words for the person stand out: what it ended with, and what it asks.
+            let color = match &step.command {
+                Command::Done { .. } => c.success,
+                Command::Ask { .. } => c.warning,
+                _ => c.foreground,
             };
             let title = div()
                 .min_w_0()
                 .flex_1()
                 .font_weight(FontWeight::MEDIUM)
+                .text_color(color)
                 .child(step_title(&step.command));
-            let mut line = row().child(glyph(name, 14., color)).child(if spoken {
+            let mut line = row().child(if spoken {
                 title
             } else {
                 title.overflow_hidden().whitespace_nowrap().text_ellipsis()
@@ -1161,17 +1099,24 @@ fn entry_line(entry: &Entry, c: Colors) -> impl IntoElement {
             }
             line
         }
-        Entry::Asked(text) => row()
-            .items_start()
-            .child(div().mt(px(1.)).child(glyph("circle-question-mark", 14., c.warning)))
-            .child(div().min_w_0().flex_1().font_weight(FontWeight::MEDIUM).child(text.clone())),
-        Entry::Said(text) => row()
-            .items_start()
-            .child(div().mt(px(1.)).child(glyph("corner-down-right", 14., c.primary_text)))
-            .child(div().min_w_0().flex_1().font_weight(FontWeight::MEDIUM).child(text.clone())),
-        Entry::Spent(text) => row()
-            .child(glyph("coins", 14., c.ink_quiet))
-            .child(div().min_w_0().flex_1().text_color(c.muted_foreground).child(text.clone())),
+        Entry::Asked(text) => row().child(
+            div()
+                .min_w_0()
+                .flex_1()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c.warning)
+                .child(text.clone()),
+        ),
+        // The person's own words: what the steps under them are for.
+        Entry::Said(text) => row().child(
+            div()
+                .min_w_0()
+                .flex_1()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(c.primary_text)
+                .child(text.clone()),
+        ),
+        Entry::Spent(text) => row().child(div().min_w_0().flex_1().text_color(c.muted_foreground).child(text.clone())),
         Entry::Note { text, about } => {
             let mut words = div()
                 .min_w_0()
@@ -1187,14 +1132,7 @@ fn entry_line(entry: &Entry, c: Colors) -> impl IntoElement {
                         .child(about.clone()),
                 );
             }
-            row()
-                .when(about.is_some(), |line| line.items_start())
-                .child(
-                    div()
-                        .when(about.is_some(), |icon| icon.mt(px(1.)))
-                        .child(glyph("circle-slash", 14., c.ink_quiet)),
-                )
-                .child(words)
+            row().child(words)
         }
     }
 }
@@ -1301,32 +1239,8 @@ fn field(state: &Entity<InputState>, c: Colors) -> impl IntoElement {
     field_box(c).child(Input::new(state).appearance(false).w_full())
 }
 
+/// The picked one of a few choices stands a little above the rest.
 fn raised(c: Colors) -> Vec<BoxShadow> {
-    if c.dark {
-        vec![BoxShadow::new(px(0.), px(1.), Hsla::black().opacity(0.5)).blur_radius(px(2.))]
-    } else {
-        vec![
-            BoxShadow::new(px(0.), px(0.), Hsla::black().opacity(0.07)).spread_radius(px(1.)),
-            BoxShadow::new(px(0.), px(1.), Hsla::black().opacity(0.06)).blur_radius(px(2.)),
-        ]
-    }
-}
-
-fn float(c: Colors) -> Vec<BoxShadow> {
-    if c.dark {
-        vec![
-            BoxShadow::new(px(0.), px(0.), Hsla::white().opacity(0.12)).spread_radius(px(1.)),
-            BoxShadow::new(px(0.), px(8.), Hsla::black().opacity(0.8))
-                .blur_radius(px(24.))
-                .spread_radius(px(-8.)),
-        ]
-    } else {
-        vec![
-            BoxShadow::new(px(0.), px(0.), Hsla::black().opacity(0.06)).spread_radius(px(1.)),
-            BoxShadow::new(px(0.), px(1.), Hsla::black().opacity(0.04)).blur_radius(px(2.)),
-            BoxShadow::new(px(0.), px(20.), Hsla::black().opacity(0.16))
-                .blur_radius(px(36.))
-                .spread_radius(px(-14.)),
-        ]
-    }
+    let shade = if c.dark { 0.4 } else { 0.12 };
+    vec![BoxShadow::new(px(0.), px(1.), Hsla::black().opacity(shade)).blur_radius(px(2.))]
 }

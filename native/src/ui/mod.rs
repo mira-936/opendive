@@ -2,6 +2,7 @@
 
 pub mod assets;
 pub mod keys;
+pub mod menus;
 pub mod overlay_view;
 pub mod panel_view;
 pub mod theme;
