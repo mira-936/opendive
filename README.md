@@ -162,6 +162,7 @@ wait MS             ask "question"                          done "summary"
 | `app/src-tauri` | The windows, joined to the three crates. |
 | `app/src` | The interface. Its tests are in `app/tests`. |
 | `native` | The same app drawn with GPUI, with no webview: a port in progress. Its tests are in `native/tests`. |
+| `crates/window` | What the native app asks of its windows that GPUI does not do. The one crate where `unsafe` is allowed. |
 | `web` | The website. It is a project of its own: `pnpm --dir web install`, then `pnpm --dir web dev`. |
 | `docs` | The pictures in this file. |
 

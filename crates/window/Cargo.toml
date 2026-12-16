@@ -1,0 +1,27 @@
+[package]
+name = "opendive-window"
+description = "What the app asks of its own windows that GPUI does not do: let clicks through, stay out of pictures of the screen, come in front without the keyboard."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+raw-window-handle = "0.6"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+# The one crate where `unsafe` is allowed: every call into the system is one. The rest of the
+# workspace's lints still hold, and each unsafe block says why it is sound.
+[lints.rust]
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"

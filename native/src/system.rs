@@ -60,10 +60,23 @@ pub enum Signal {
     Working(bool),
     /// A key held by the app was pressed, anywhere on the computer.
     Key(Pressed),
+    /// The tray icon was pressed, or something chosen from its menu.
+    Tray(Tray),
     /// The panel's own buttons.
     Minimize,
     /// Closing the panel ends the app, and with it whatever it was doing.
     Close,
+}
+
+/// What the tray icon asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tray {
+    /// The icon itself: shows the panel, or hides it.
+    Toggle,
+    Show,
+    Stop,
+    Settings,
+    Quit,
 }
 
 /// Where signals go. One that is sent after the windows have gone is let go.
