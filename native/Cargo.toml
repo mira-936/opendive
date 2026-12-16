@@ -1,0 +1,32 @@
+[package]
+name = "opendive-native"
+description = "The opendive desktop app drawn with GPUI: its windows, with no webview."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The words and choices of the panel are in the library, where tests reach them. The binary only
+# opens the windows.
+[lib]
+name = "opendive_native"
+path = "src/lib.rs"
+
+[[bin]]
+name = "opendive-native"
+path = "src/main.rs"
+
+[dependencies]
+opendive-core.workspace = true
+opendive-model.workspace = true
+opendive-platform.workspace = true
+# GPUI and its components, as one kit. The default features add X11 and the web, which this app
+# does not use.
+gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component", "assets"] }
+# The kit's own platform crate, with its shaders compiled when the app starts: building it then needs
+# no Metal compiler, which only a full Xcode has.
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["runtime_shaders"] }
+
+[lints]
+workspace = true
