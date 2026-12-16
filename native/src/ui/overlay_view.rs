@@ -100,11 +100,14 @@ fn ease(done: f64) -> f64 {
 }
 
 impl Render for OverlayView {
-    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let now = Instant::now();
         let screen = window.viewport_size();
         let (shown, fading) = self.shown_at(now);
-        let flying = now.saturating_duration_since(self.set_off) < FLIGHT;
+        // When the system asks for less movement, it is at each new place at once, and a click's ring
+        // fades where it is instead of spreading.
+        let still = cx.reduce_motion();
+        let flying = !still && now.saturating_duration_since(self.set_off) < FLIGHT;
         let ringing = self.rang.is_some_and(|rang| now.saturating_duration_since(rang) < RING);
         if flying || fading || ringing {
             window.request_animation_frame();
@@ -113,7 +116,7 @@ impl Render for OverlayView {
         if shown <= 0. {
             return root;
         }
-        let place = self.place_at(now);
+        let place = if still { self.companion.place() } else { self.place_at(now) };
         let x = f32::from(screen.width) * place.x as f32;
         let y = f32::from(screen.height) * place.y as f32;
         // The tip of the pointer is the box's corner, pulled back by the gap the drawing leaves.
@@ -128,7 +131,7 @@ impl Render for OverlayView {
         );
         if let Some(rang) = self.rang.filter(|_| ringing) {
             let done = ease(now.saturating_duration_since(rang).as_secs_f64() / RING.as_secs_f64()) as f32;
-            let size = 36. * (0.3 + 1.3 * done);
+            let size = if still { 36. } else { 36. * (0.3 + 1.3 * done) };
             companion = companion.child(
                 div()
                     .absolute()

@@ -1,6 +1,6 @@
 [package]
 name = "opendive-window"
-description = "What the app asks of its own windows that GPUI does not do: let clicks through, stay out of pictures of the screen, come in front without the keyboard."
+description = "What the app asks of the system that GPUI does not do: let clicks through, stay out of pictures of the screen, come in front without the keyboard, read its colours and settings, open its menus."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,7 +14,14 @@ raw-window-handle = "0.6"
 objc2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Registry",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 # The one crate where `unsafe` is allowed: every call into the system is one. The rest of the
 # workspace's lints still hold, and each unsafe block says why it is sound.

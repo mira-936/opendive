@@ -56,7 +56,10 @@ pub fn run() {
         let panel = Panel::new(shared, MAC);
         let opening = gpui_kit::open_window(panel_options(cx), cx, {
             let left = left.clone();
-            move |window, cx| cx.new(|cx| PanelView::new(panel, left, window, cx))
+            move |window, cx| {
+                opendive_window::use_system_background(window);
+                cx.new(|cx| PanelView::new(panel, left, window, cx))
+            }
         });
         cx.spawn(async move |cx| {
             let Ok((window, view)) = opening.await else {
@@ -105,6 +108,13 @@ fn panel_options(cx: &App) -> WindowOptions {
         is_minimizable: true,
         focus: true,
         show: true,
+        // On macOS the system draws the window's background, tinted by the desktop picture as its own
+        // windows are, and the panel draws nothing over it.
+        window_background: if cfg!(target_os = "macos") {
+            WindowBackgroundAppearance::Transparent
+        } else {
+            WindowBackgroundAppearance::Opaque
+        },
         ..Default::default()
     }
 }

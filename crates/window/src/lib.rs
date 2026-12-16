@@ -4,11 +4,18 @@
 //! pictures of the screen, so a model never sees it. The panel is hidden and shown again by the shortcut, and while a goal is
 //! worked on it comes in front without taking the keyboard, which must stay where the goal is typing.
 //!
+//! [`look`] reads how the system wants things to look and move, and [`menu`] opens its menus.
+//!
 //! Each of these is one or two calls into the system, and each is a request: a window that could not
 //! do one still works, so nothing here fails. On macOS they are only made from the main thread, where
 //! AppKit allows them; from any other thread they do nothing.
 
 use raw_window_handle::HasWindowHandle;
+
+pub mod look;
+#[cfg(target_os = "macos")]
+mod mac;
+pub mod menu;
 
 /// Clicks, and the pointer, go through the window to whatever is under it.
 pub fn pass_clicks_through(window: &impl HasWindowHandle) {
@@ -29,6 +36,12 @@ pub fn keep_above(window: &impl HasWindowHandle) {
 /// system keeps a window with a title below the menu bar otherwise.
 pub fn cover_screen(window: &impl HasWindowHandle) {
     system::cover_screen(window);
+}
+
+/// The system draws the window's own background behind what the app draws, as it does for its own
+/// windows: on macOS tinted by the desktop picture. The app then leaves its background undrawn.
+pub fn use_system_background(window: &impl HasWindowHandle) {
+    system::use_system_background(window);
 }
 
 /// Hides the window. It keeps its place, and comes back there.
@@ -60,10 +73,11 @@ pub fn call_attention(window: &impl HasWindowHandle) {
 mod system {
     use std::ptr;
 
-    use objc2::encode::{Encode, Encoding};
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use raw_window_handle::HasWindowHandle;
+
+    use crate::mac::{Rect, with_window};
 
     /// `NSWindowSharingNone`.
     const SHARING_NONE: usize = 0;
@@ -74,48 +88,6 @@ mod system {
     /// `NSWindowStyleMaskNonactivatingPanel`, and no other: no title, no frame, and pressing it never
     /// makes the app active.
     const NON_ACTIVATING_PANEL: usize = 1 << 7;
-
-    /// `NSRect`, as AppKit lays it out.
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Rect {
-        x: f64,
-        y: f64,
-        width: f64,
-        height: f64,
-    }
-
-    const POINT: Encoding = Encoding::Struct("CGPoint", &[f64::ENCODING, f64::ENCODING]);
-    const SIZE: Encoding = Encoding::Struct("CGSize", &[f64::ENCODING, f64::ENCODING]);
-
-    // SAFETY: `Rect` is `#[repr(C)]`, and its fields are those of `CGRect`: a `CGPoint` and a `CGSize`,
-    // each two doubles, in that order.
-    unsafe impl Encode for Rect {
-        const ENCODING: Encoding = Encoding::Struct("CGRect", &[POINT, SIZE]);
-    }
-
-    fn is_main_thread() -> bool {
-        // SAFETY: `+[NSThread isMainThread]` takes nothing and may be asked from any thread.
-        unsafe { msg_send![class!(NSThread), isMainThread] }
-    }
-
-    /// Runs `work` with the `NSWindow` of `window`, on the main thread only.
-    fn with_window<T>(window: &impl HasWindowHandle, work: impl FnOnce(&AnyObject) -> T) -> Option<T> {
-        let handle = window.window_handle().ok()?;
-        let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-            return None;
-        };
-        if !is_main_thread() {
-            return None;
-        }
-        // SAFETY: the handle is borrowed from a live window for the length of this call, so its view
-        // is a live `NSView`, and this is the main thread, where AppKit may be called.
-        let ns_window: *mut AnyObject = unsafe { msg_send![handle.ns_view.cast::<AnyObject>().as_ref(), window] };
-        // SAFETY: a view's window is null or a live `NSWindow`, owned by AppKit for as long as the view
-        // is in it, which is longer than this call.
-        let ns_window = unsafe { ns_window.as_ref() }?;
-        Some(work(ns_window))
-    }
 
     fn app() -> Option<&'static AnyObject> {
         // SAFETY: `+[NSApplication sharedApplication]` is asked on the main thread, where every caller
@@ -160,6 +132,17 @@ mod system {
             unsafe {
                 let () = msg_send![window, setStyleMask: NON_ACTIVATING_PANEL];
                 let () = msg_send![window, setFrame: frame, display: true];
+            }
+        });
+    }
+
+    pub fn use_system_background(window: &impl HasWindowHandle) {
+        with_window(window, |window| {
+            // SAFETY: `windowBackgroundColor` takes nothing and returns a colour that follows the
+            // window's appearance; `setBackgroundColor:` takes it, on a live window.
+            unsafe {
+                let color: *mut AnyObject = msg_send![class!(NSColor), windowBackgroundColor];
+                let () = msg_send![window, setBackgroundColor: color];
             }
         });
     }
@@ -268,6 +251,9 @@ mod system {
     /// A window on Windows is not kept off the taskbar, so the size it was made with is the screen.
     pub fn cover_screen(_window: &impl HasWindowHandle) {}
 
+    /// Windows draws its backdrop, Mica, when GPUI asks for it.
+    pub fn use_system_background(_window: &impl HasWindowHandle) {}
+
     pub fn hide(window: &impl HasWindowHandle) {
         // SAFETY: `hwnd` names a live window, borrowed for this call.
         with_window(window, |hwnd| unsafe { ShowWindow(hwnd, SW_HIDE) });
@@ -320,6 +306,7 @@ mod system {
     pub fn keep_out_of_pictures(_window: &impl HasWindowHandle) {}
     pub fn keep_above(_window: &impl HasWindowHandle) {}
     pub fn cover_screen(_window: &impl HasWindowHandle) {}
+    pub fn use_system_background(_window: &impl HasWindowHandle) {}
     pub fn hide(_window: &impl HasWindowHandle) {}
     pub fn show(_window: &impl HasWindowHandle) {}
     pub fn raise(_window: &impl HasWindowHandle) {}
