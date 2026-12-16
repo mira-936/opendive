@@ -1,0 +1,339 @@
+mod common;
+
+use common::{DRY_RUN, ctrl_space, open, start, strings};
+use opendive_core::{Ending, Mode};
+use opendive_native::desktop::Progress;
+use opendive_native::fakes::{FakeDesktop, step};
+use opendive_native::panel::{Answer, Offer, VOICE_READY, Voice};
+use opendive_native::shortcut::KeyPress;
+
+fn heard(window: &common::Window) -> Vec<String> {
+    window
+        .requests()
+        .into_iter()
+        .filter(|request| request == "listen" || request == "stopListening")
+        .collect()
+}
+
+fn without_voice() -> FakeDesktop {
+    let desktop = FakeDesktop::default();
+    desktop.no_voice.set(true);
+    desktop
+}
+
+#[test]
+fn listens_from_one_press_of_its_button_with_nothing_held() {
+    let mut window = open();
+
+    window.press_talk();
+
+    assert_eq!(heard(&window), strings(&["listen"]));
+    assert_eq!(window.panel.voice(), Voice::Listening);
+    assert_eq!(window.note(), format!("Listening. {DRY_RUN}"));
+}
+
+#[test]
+fn sends_what_was_said_as_a_goal_with_nothing_pressed_and_goes_on_listening() {
+    let mut window = open();
+    window.press_talk();
+
+    window.say("turn on dark mode");
+
+    assert_eq!(window.sent("send"), strings(&["send turn on dark mode"]));
+    assert_eq!(window.line(), "");
+    assert_eq!(heard(&window), strings(&["listen"]));
+    assert_eq!(window.panel.voice(), Voice::Listening);
+
+    window.asking(1);
+    assert_eq!(window.list()[0], "turn on dark mode");
+    assert_eq!(window.note(), "Listening. Press Esc to stop.");
+}
+
+#[test]
+fn leaves_alone_what_is_being_written_when_a_goal_is_said() {
+    let mut window = open();
+    window.type_line("click 1 2");
+    window.press_talk();
+
+    window.say("turn on dark mode");
+    window.asking(1);
+
+    assert_eq!(window.sent("send"), strings(&["send turn on dark mode"]));
+    assert_eq!(window.line(), "click 1 2");
+}
+
+#[test]
+fn says_while_the_words_are_being_written_down() {
+    let mut window = open();
+    window.press_talk();
+
+    window.tell(Progress::Writing);
+
+    assert_eq!(window.note(), "Writing down what you said.");
+    assert_eq!(window.panel.voice(), Voice::Writing);
+}
+
+#[test]
+fn says_what_is_said_to_the_goal_being_worked_on_as_an_answer_too() {
+    let desktop = FakeDesktop::default();
+    desktop.current.set(Mode::Drive);
+    let mut window = start(desktop);
+    window.press_talk();
+    window.say("delete the old file");
+    window.asking(1);
+    window.tell(Progress::Step(step("ask \"Delete it for good?\"", true)));
+    assert_eq!(window.panel.answer(), Some(Answer::Question));
+
+    window.say("yes");
+
+    assert_eq!(window.sent("steer"), strings(&["steer yes"]));
+    assert_eq!(window.sent("send"), strings(&["send delete the old file"]));
+    assert_eq!(window.list().last().unwrap(), "yes");
+    assert_eq!(window.panel.answer(), None);
+}
+
+#[test]
+fn writes_the_words_in_the_box_when_the_goal_ended_in_that_moment() {
+    let mut window = open();
+    window.run("open the settings");
+    window.asking(1);
+    window.press_talk();
+    // The goal has ended on the other side, and the panel has not been told yet.
+    window.desktop.end_quietly();
+
+    window.say("use the menu instead");
+
+    assert_eq!(window.sent("steer"), strings(&["steer use the menu instead"]));
+    assert_eq!(window.line(), "use the menu instead");
+}
+
+#[test]
+fn writes_the_words_in_the_box_while_the_model_has_not_been_asked_about_a_goal_yet() {
+    let mut window = open();
+    window.run("open the settings");
+    window.press_talk();
+
+    window.say("and the display page");
+
+    assert_eq!(window.sent("send"), strings(&["send open the settings"]));
+    assert!(window.sent("steer").is_empty());
+    assert_eq!(window.line(), "open the settings and the display page");
+}
+
+#[test]
+fn writes_the_words_in_the_box_while_the_settings_are_open() {
+    let mut window = open();
+    window.press_talk();
+    window.panel.press_settings();
+
+    window.say("turn on dark mode");
+
+    assert!(window.sent("send").is_empty());
+    assert_eq!(window.line(), "turn on dark mode");
+}
+
+#[test]
+fn does_nothing_with_a_sound_that_had_no_words_in_it() {
+    let mut window = open();
+    window.press_talk();
+
+    window.say("");
+
+    assert!(window.sent("send").is_empty());
+    assert_eq!(window.note(), format!("Listening. {DRY_RUN}"));
+}
+
+#[test]
+fn stops_listening_from_the_next_press_and_does_nothing_with_what_comes_after() {
+    let mut window = open();
+    window.press_talk();
+
+    window.press_talk();
+    // What was being written down when it was closed.
+    window.say("turn on dark mode");
+
+    assert_eq!(heard(&window), strings(&["listen", "stopListening"]));
+    assert_eq!(window.panel.voice(), Voice::Off);
+    assert!(window.sent("send").is_empty());
+    assert_eq!(window.note(), DRY_RUN);
+}
+
+#[test]
+fn says_at_once_why_the_microphone_could_not_be_opened() {
+    let desktop = FakeDesktop::default();
+    *desktop.no_microphone.borrow_mut() = "No microphone was found.".to_owned();
+    let mut window = start(desktop);
+
+    window.press_talk();
+
+    assert_eq!(window.note(), "No microphone was found.");
+    assert!(window.alert());
+    assert_eq!(window.panel.voice(), Voice::Off);
+
+    // The next press tries again: there is nothing open to close.
+    window.press_talk();
+    assert_eq!(heard(&window), strings(&["listen", "listen"]));
+}
+
+// When the voice file is not on this computer.
+
+#[test]
+fn asks_before_anything_is_downloaded_and_keeps_the_microphone_closed() {
+    let mut window = start(without_voice());
+    assert_eq!(window.panel.offer(), None);
+
+    window.press_talk();
+
+    assert_eq!(window.panel.offer(), Some(Offer::Asked));
+    assert_eq!(window.panel.voice(), Voice::Off);
+    assert_eq!(window.note(), DRY_RUN);
+    assert!(window.sent("getVoice").is_empty());
+
+    window.panel.leave_voice();
+
+    assert_eq!(window.panel.offer(), None);
+    assert!(window.sent("getVoice").is_empty());
+}
+
+#[test]
+fn shows_how_far_the_download_is_and_does_not_open_the_microphone_by_itself_after_it() {
+    let mut window = start(without_voice());
+    window.press_talk();
+
+    window.panel.get_voice();
+    window.tell(Progress::Fetching(42));
+
+    assert_eq!(window.panel.offer(), Some(Offer::Fetching(42)));
+    // The microphone has nothing to do until it is here.
+    window.press_talk();
+    assert_eq!(heard(&window), strings(&["listen"]));
+
+    window.desktop.voice_came();
+    window.settle();
+
+    assert_eq!(window.panel.offer(), None);
+    assert_eq!(window.list(), strings(&[VOICE_READY]));
+    assert_eq!(heard(&window), strings(&["listen"]));
+
+    window.press_talk();
+    assert_eq!(window.panel.voice(), Voice::Listening);
+}
+
+#[test]
+fn is_gone_as_soon_as_it_is_cancelled_and_can_be_started_again() {
+    let mut window = start(without_voice());
+    window.press_talk();
+    window.panel.get_voice();
+
+    window.panel.cancel_voice();
+
+    assert_eq!(window.sent("cancelVoice"), strings(&["cancelVoice"]));
+    assert_eq!(window.panel.offer(), None);
+    window.desktop.voice_failed("The voice download did not finish: no connection");
+    window.settle();
+    assert_eq!(window.note(), DRY_RUN);
+    assert!(window.list().is_empty());
+
+    window.press_talk();
+    window.panel.get_voice();
+    assert_eq!(window.panel.offer(), Some(Offer::Fetching(0)));
+}
+
+#[test]
+fn says_why_the_download_did_not_finish() {
+    let mut window = start(without_voice());
+    window.press_talk();
+    window.panel.get_voice();
+
+    window.desktop.voice_failed("The voice download did not finish: no connection");
+    window.settle();
+
+    assert_eq!(window.panel.offer(), None);
+    assert_eq!(window.note(), "The voice download did not finish: no connection");
+}
+
+#[test]
+fn leaves_the_box_to_be_written_in_while_it_downloads() {
+    let mut window = start(without_voice());
+    window.press_talk();
+    window.panel.get_voice();
+
+    window.run("turn on dark mode");
+
+    assert_eq!(window.sent("send"), strings(&["send turn on dark mode"]));
+}
+
+#[test]
+fn shows_why_the_words_could_not_be_written_down_and_goes_on_listening() {
+    let mut window = open();
+    window.press_talk();
+    window.tell(Progress::Writing);
+
+    window.tell(Progress::Unheard("The model could not be reached: timeout".to_owned()));
+
+    assert_eq!(window.note(), "The model could not be reached: timeout");
+    assert_eq!(window.panel.voice(), Voice::Listening);
+    assert!(window.sent("send").is_empty());
+}
+
+#[test]
+fn listens_from_one_press_of_ctrl_space_anywhere_in_the_window_until_the_next() {
+    let mut window = open();
+
+    window.key_down(&ctrl_space());
+    // A key that is held says so again and again.
+    window.key_down(&KeyPress {
+        repeat: true,
+        ..ctrl_space()
+    });
+    assert_eq!(heard(&window), strings(&["listen"]));
+    assert_eq!(window.panel.voice(), Voice::Listening);
+
+    window.key_down(&ctrl_space());
+
+    assert_eq!(heard(&window), strings(&["listen", "stopListening"]));
+}
+
+#[test]
+fn leaves_space_alone_when_ctrl_is_not_held_or_when_another_key_is_held_with_it() {
+    let mut window = open();
+
+    window.key_down(&KeyPress {
+        ctrl: false,
+        ..ctrl_space()
+    });
+    window.key_down(&KeyPress {
+        shift: true,
+        ..ctrl_space()
+    });
+    window.key_down(&KeyPress {
+        meta: true,
+        ..ctrl_space()
+    });
+
+    assert!(heard(&window).is_empty());
+}
+
+#[test]
+fn does_not_listen_to_the_microphone_key_while_the_model_settings_are_open() {
+    let mut window = open();
+    window.press_model();
+
+    window.key_down(&ctrl_space());
+
+    assert!(window.sent("listen").is_empty());
+}
+
+#[test]
+fn says_a_yes_heard_while_nothing_waits_on_it_to_the_goal() {
+    let mut window = open();
+    window.run("open the settings");
+    window.asking(1);
+    window.press_talk();
+
+    window.say("okay!");
+
+    assert_eq!(window.sent("steer"), strings(&["steer okay!"]));
+    window.finish(Ending::Shown);
+    assert_eq!(window.note(), format!("Listening. {DRY_RUN}"));
+}

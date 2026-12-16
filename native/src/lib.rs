@@ -3,9 +3,17 @@
 //! Nothing is decided here. `opendive-core` decides what a command does and `opendive-platform`
 //! does it to the real computer. This crate shows it, in windows drawn without a webview.
 //!
-//! What the panel says and chooses is kept apart from the drawing, so tests read it with no window.
+//! What the windows say and do is kept apart from the drawing: [`panel`], [`companion`] and the
+//! settings are plain state, told what happened one [`desktop::Message`] at a time, so tests read
+//! them with no window and no waiting. [`fakes`] stands in for the computer.
 
+pub mod companion;
 pub mod desktop;
+pub mod fakes;
+pub mod model_settings;
+pub mod models;
+pub mod panel;
 pub mod preview;
+pub mod shortcut;
 pub mod spent;
 pub mod steps;
