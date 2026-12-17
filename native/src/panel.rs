@@ -16,7 +16,7 @@ use crate::steps::{step_place, step_title};
 /// What each mode does, in one line.
 pub fn mode_about(mode: Mode) -> &'static str {
     match mode {
-        Mode::DryRun => "Dry-run shows where it would act. Nothing is clicked or typed.",
+        Mode::DryRun => "Dry-run shows each step without doing it.",
         Mode::Drive => "Drive uses your real mouse and keyboard.",
     }
 }
@@ -25,7 +25,7 @@ pub fn mode_about(mode: Mode) -> &'static str {
 fn ending_note(ending: &Ending) -> &'static str {
     match ending {
         Ending::Stopped => "Stopped",
-        Ending::OutOfTurns => "Gave up: it did not finish in the turns it has",
+        Ending::OutOfTurns => "Stopped: ran out of steps before finishing",
         Ending::Done { .. } | Ending::Shown => "",
     }
 }
@@ -41,7 +41,7 @@ pub fn is_yes(words: &str) -> bool {
 pub const PRESS_YES: &str = "Press Yes to allow it.";
 
 /// Said in the list once the voice file is here.
-pub const VOICE_READY: &str = "Voice is ready. Press the microphone to talk.";
+pub const VOICE_READY: &str = "Voice is ready. Press Talk to speak.";
 
 /// One line of the list: a step, a question asked before a risky step, a note about the run, what
 /// the person said, or what a goal cost.
@@ -122,8 +122,8 @@ pub enum Answer {
 impl Answer {
     pub fn hint(self) -> &'static str {
         match self {
-            Self::Question => "Or write an answer.",
-            Self::Approval(_) => "Or say what to do instead.",
+            Self::Question => "Or type an answer.",
+            Self::Approval(_) => "Or tell it what to do instead.",
         }
     }
 }
@@ -312,9 +312,9 @@ impl Panel {
 
     pub fn placeholder(&self) -> &'static str {
         if self.working {
-            "Say what to change"
+            "Add something to the task"
         } else {
-            "Ask for something, or write a command"
+            "Type a task or command"
         }
     }
 
@@ -369,11 +369,11 @@ impl Panel {
         }
         let doing = if self.working {
             let working = if self.stopping {
-                "Stopping. Nothing more will be clicked or typed."
+                "Stopping…"
             } else if self.esc_stops {
                 "Press Esc to stop."
             } else {
-                "Press Stop to end it."
+                "Press Stop to end."
             };
             let spent = spent_text(self.spent);
             if spent.is_empty() {
@@ -421,7 +421,7 @@ impl Panel {
 
     /// "Version 0.2.0 is out", once the website says so.
     pub fn newer(&self) -> Option<String> {
-        (!self.newer.is_empty()).then(|| format!("Version {} is out", self.newer))
+        (!self.newer.is_empty()).then(|| format!("Version {} is available", self.newer))
     }
 
     /// How many times the cursor was put in the box.
@@ -538,9 +538,9 @@ impl Panel {
                 if self.voice != Voice::Off {
                     self.voice = Voice::Off;
                     self.error = if self.mac {
-                        "No sound is coming from the microphone. Please check System Settings › Privacy & Security › Microphone."
+                        "No sound from the microphone. Please check System Settings › Privacy & Security › Microphone."
                     } else {
-                        "No sound is coming from the microphone. Please check Settings › Privacy & security › Microphone."
+                        "No sound from the microphone. Please check Settings › Privacy & security › Microphone."
                     }
                     .to_owned();
                 }
@@ -630,7 +630,7 @@ impl Panel {
         let cost = spent_text(self.cost_goal);
         if !cost.is_empty() {
             self.entries
-                .push(Entry::Spent(format!("Spent {cost} · {} in all", spent_text(self.cost_total))));
+                .push(Entry::Spent(format!("Cost {cost} · {} in total", spent_text(self.cost_total))));
         }
         self.busy = false;
         self.working = false;

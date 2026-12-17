@@ -9,7 +9,7 @@ use crate::desktop::{Offered, Provider};
 pub fn models(provider: Provider) -> Option<Vec<Offered>> {
     let listed: &[(&str, &str)] = match provider {
         Provider::OpenRouter => &[
-            ("", "GPT-6.2 Sol (the usual one)"),
+            ("", "GPT-6.2 Sol (most commonly used)"),
             ("openai/gpt-6.3-astra", "GPT-6.3 Astra"),
             ("openai/gpt-6.1-terra", "GPT-6.1 Terra"),
             ("openai/gpt-6-luna", "GPT-6 Luna"),
@@ -21,7 +21,7 @@ pub fn models(provider: Provider) -> Option<Vec<Offered>> {
             ("qwen/qwen4-max", "Qwen4 Max"),
         ],
         Provider::OpenAi => &[
-            ("", "GPT-6.2 Sol (the usual one)"),
+            ("", "GPT-6.2 Sol (most commonly used)"),
             ("gpt-6.3-astra", "GPT-6.3 Astra"),
             ("gpt-6.1-terra", "GPT-6.1 Terra"),
             ("gpt-6-luna", "GPT-6 Luna"),

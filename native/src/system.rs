@@ -45,10 +45,10 @@ const NO_SOUND_FOR: Duration = Duration::from_millis(1500);
 const CHATGPT: &str = "ChatGPT";
 
 /// What the panel is told when opendive's own work broke, as a crash does. The crash is in the log.
-const BROKE: &str = "opendive itself failed at this. The log says where.";
+const BROKE: &str = "Something went wrong in Opendive. Details are in the log.";
 
 /// The same, for a goal: as the Tauri app said it.
-const GOAL_BROKE: &str = "opendive itself failed, so this goal was left. The log says where.";
+const GOAL_BROKE: &str = "Something went wrong in Opendive, so the task stopped. Details are in the log.";
 
 /// What writes down something that was said, or says why it could not.
 type Writer = Box<dyn FnMut(&Sound) -> Result<String, String> + Send>;
@@ -493,7 +493,7 @@ impl Desk {
             words::goal(line),
             session.mode(),
             provider.map_or("the .env file".to_owned(), |provider| format!("{provider:?}")),
-            name.as_deref().unwrap_or("the usual one"),
+            name.as_deref().unwrap_or("the default"),
         ));
         let _working = Working::start(self);
         let mut agent = Agent::new(model)

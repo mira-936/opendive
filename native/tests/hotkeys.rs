@@ -29,7 +29,7 @@ fn keys_are_named_as_they_are_on_the_keyboard() {
 #[test]
 fn a_shortcut_needs_a_modifier_other_than_shift() {
     for keys in ["KeyO", "Space", "shift+KeyO", "F9"] {
-        assert_eq!(refused(keys, false), "Add Ctrl or Alt.");
+        assert_eq!(refused(keys, false), "Please include Ctrl or Alt.");
     }
 }
 
@@ -37,9 +37,9 @@ fn a_shortcut_needs_a_modifier_other_than_shift() {
 fn esc_and_the_microphone_key_stay_what_they_are() {
     for mac in [false, true] {
         for keys in ["Escape", "ctrl+Escape", "ctrl+alt+Escape"] {
-            assert_eq!(refused(keys, mac), "Esc is kept for stopping a goal.");
+            assert_eq!(refused(keys, mac), "Esc is used to stop a task.");
         }
-        assert_eq!(refused("ctrl+Space", mac), "Ctrl+Space is the microphone.");
+        assert_eq!(refused("ctrl+Space", mac), "Ctrl+Space is used for the microphone.");
     }
 }
 
@@ -54,7 +54,7 @@ fn what_the_system_needs_is_refused() {
         "ctrl+KeyC",
         "ctrl+KeyV",
     ] {
-        assert_eq!(refused(keys, false), "Windows needs that one.", "{keys}");
+        assert_eq!(refused(keys, false), "That shortcut is used by Windows.", "{keys}");
     }
     for keys in [
         "super+Space",
@@ -64,7 +64,7 @@ fn what_the_system_needs_is_refused() {
         "super+shift+Digit4",
         "ctrl+alt+Space",
     ] {
-        assert_eq!(refused(keys, true), "macOS needs that one.", "{keys}");
+        assert_eq!(refused(keys, true), "That shortcut is used by macOS.", "{keys}");
     }
     assert!(read("ctrl+alt+Space", false).is_ok());
     assert!(read("super+shift+KeyO", true).is_ok());
@@ -73,7 +73,7 @@ fn what_the_system_needs_is_refused() {
 #[test]
 fn what_is_not_a_shortcut_is_refused() {
     for keys in ["", "ctrl+", "ctrl+shift", "ctrl+Nothing", "ctrl+KeyA+KeyB"] {
-        assert_eq!(refused(keys, false), "That key cannot be used.", "{keys}");
+        assert_eq!(refused(keys, false), "That key can't be used.", "{keys}");
     }
 }
 

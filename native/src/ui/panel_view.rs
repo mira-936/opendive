@@ -24,7 +24,7 @@ use crate::panel::{Answer, Entry, LEVELS, Offer, Page, Panel, Voice, is_spoken};
 use crate::preview::{Area as PictureArea, frame_point};
 use crate::steps::{step_place, step_title};
 use crate::ui::controls::{
-    self, Area, Kind, Listener, back_button, group, link, marked_button, pop_up_button, push_button, quiet_button, rule, segmented,
+    self, Area, Control, Kind, Listener, back_button, group, link, marked_button, pop_up_button, push_button, quiet_button, rule, segmented,
 };
 use crate::ui::keys::{Held, let_go, modifier, press_of};
 use crate::ui::menus::{Minimize, Zoom};
@@ -55,6 +55,9 @@ pub struct PanelView {
     picture: Option<(Arc<[u8]>, Arc<Image>)>,
     /// Where the picture was drawn, to find the place that was clicked.
     picture_area: Rc<Cell<Option<PictureArea>>>,
+    /// The panel's own focus, which keys come to when nothing in it has the keyboard: on a page with
+    /// no field, Esc still goes back and Ctrl+Space still opens the microphone.
+    own: FocusHandle,
     /// The modifiers held, to say when one was let go.
     held: Held,
     steps: ScrollHandle,
@@ -127,6 +130,7 @@ impl PanelView {
             focused: 0,
             picture: None,
             picture_area: Rc::default(),
+            own: cx.focus_handle(),
             held: Held::default(),
             steps: ScrollHandle::new(),
             listed: (0, ""),
@@ -343,21 +347,14 @@ impl PanelView {
             .px(px(8.))
             .pt(px(4.));
         if let Some(newer) = self.panel.newer() {
-            bar = bar.child(
-                link("newer", newer, s, self.handle("newer", cx).as_ref())
-                    .on_click(self.on(cx, Panel::get_update))
-                    .test_support(),
-            );
+            bar = bar.child(link("newer", newer, s, self.handle("newer", cx).as_ref()).on_click(self.on(cx, Panel::get_update)));
         }
         let settings = quiet_button("settings", "Settings", s, self.handle("settings", cx).as_ref()).text_size(px(s.m.body));
-        bar.child(
-            if self.panel.settings_locked() {
-                settings.opacity(0.4)
-            } else {
-                settings.on_click(self.on(cx, Panel::press_settings))
-            }
-            .test_support(),
-        )
+        bar.child(if self.panel.settings_locked() {
+            settings.opacity(0.4)
+        } else {
+            settings.on_click(self.on(cx, Panel::press_settings))
+        })
     }
 
     /// The account page, from the app's menu.
@@ -381,6 +378,7 @@ impl PanelView {
         body = body.child(
             div()
                 .id("steps")
+                .test_support()
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
@@ -401,6 +399,7 @@ impl PanelView {
         let c = s.c;
         let mut frame = div()
             .id("screen")
+            .test_support()
             .relative()
             .w_full()
             .aspect_ratio(16. / 9.)
@@ -441,6 +440,7 @@ impl PanelView {
                 // Over the picture, a button as the system draws over pictures: dark and see-through.
                 let again = div()
                     .id("look-again")
+                    .test_support()
                     .absolute()
                     .right(px(8.))
                     .bottom(px(8.))
@@ -456,16 +456,13 @@ impl PanelView {
                     .aria_label("Look Again")
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child("Look Again");
-                frame = frame.child(
-                    if looking {
-                        again.opacity(0.5)
-                    } else {
-                        again
-                            .active(|style| style.bg(Hsla::black().opacity(0.75)))
-                            .on_click(self.on(cx, Panel::look))
-                    }
-                    .test_support(),
-                );
+                frame = frame.child(if looking {
+                    again.opacity(0.5)
+                } else {
+                    again
+                        .active(|style| style.bg(Hsla::black().opacity(0.75)))
+                        .on_click(self.on(cx, Panel::look))
+                });
             }
             _ => {
                 let look = push_button(
@@ -482,8 +479,8 @@ impl PanelView {
                         .flex_col()
                         .items_center()
                         .gap(px(10.))
-                        .child(if looking { look } else { look.on_click(self.on(cx, Panel::look)) }.test_support())
-                        .child(controls::note("Commands point at places on the picture.", c.secondary, s)),
+                        .child(if looking { look } else { look.on_click(self.on(cx, Panel::look)) })
+                        .child(controls::note("Steps point to places on this picture.", c.secondary, s)),
                 );
             }
         }
@@ -511,31 +508,49 @@ impl PanelView {
             Some(about) => info.child(about).child("Click the picture to aim"),
             None => info,
         };
-        div().flex_shrink_0().child(frame.test_support()).child(info)
+        div().flex_shrink_0().child(frame).child(info)
     }
 
+    /// The steps as a timeline: each goal the person gave is a stop on it, with what was done for it
+    /// under it, and what is happening now last.
     fn step_list(&self) -> impl IntoElement {
         let s = self.style;
+        let entries = self.panel.entries();
+        let status = self.panel.status();
+        let working = self.panel.stop_button().is_some();
+        // The goal being worked on now: the last one, while it runs.
+        let current = entries
+            .iter()
+            .rposition(|entry| matches!(entry, Entry::Said(_)))
+            .filter(|_| working);
         let mut list = div()
             .id("step-list")
+            .test_support()
             .flex()
             .flex_col()
-            .gap(px(2.))
             .role(Role::List)
             .aria_label("Steps");
-        for (index, entry) in self.panel.entries().iter().enumerate() {
-            list = list.child(entry_line(entry, index, s));
+        let rows = entries.len() + usize::from(!status.is_empty());
+        // What is being done now pulses: what it waits on, or else the newest line while it works.
+        let pulsing = if !status.is_empty() || working { rows.checked_sub(1) } else { None };
+        for (index, entry) in entries.iter().enumerate() {
+            let (label, node, words) = entry_line(entry, Some(index) == current, s);
+            let row = stop(node, index == 0, index + 1 == rows, Some(index) == pulsing, words, s)
+                .id(("entry", index))
+                .test_support()
+                .role(Role::ListItem)
+                .aria_label(label);
+            list = list.child(row);
         }
-        let status = self.panel.status();
         if !status.is_empty() {
             let status = format!("{status}…");
+            let words = div().text_color(s.c.secondary).child(status.clone());
             list = list.child(
-                line(s)
+                stop(Node::Now, rows == 1, true, true, words, s)
                     .id("status")
+                    .test_support()
                     .role(Role::Status)
-                    .aria_label(status.clone())
-                    .text_color(s.c.secondary)
-                    .child(status),
+                    .aria_label(status),
             );
         }
         list
@@ -558,20 +573,22 @@ impl PanelView {
         let s = self.style;
         let card = group(s).p(px(12.)).gap(px(10.));
         match offer {
-            Offer::Asked => card.child("Whisper speech model, 60 MB. Runs only on this computer.").child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(px(8.))
-                    .child(
-                        push_button("not-now", "Not Now", Kind::Plain, true, s, self.handle("not-now", cx).as_ref())
-                            .on_click(self.on(cx, Panel::leave_voice)),
-                    )
-                    .child(
-                        push_button("download", "Download", Kind::Default, true, s, self.handle("download", cx).as_ref())
-                            .on_click(self.on(cx, Panel::get_voice)),
-                    ),
-            ),
+            Offer::Asked => card
+                .child("Voice needs the Whisper model (60 MB). It runs on this computer.")
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap(px(8.))
+                        .child(
+                            push_button("not-now", "Not Now", Kind::Plain, true, s, self.handle("not-now", cx).as_ref())
+                                .on_click(self.on(cx, Panel::leave_voice)),
+                        )
+                        .child(
+                            push_button("download", "Download", Kind::Default, true, s, self.handle("download", cx).as_ref())
+                                .on_click(self.on(cx, Panel::get_voice)),
+                        ),
+                ),
             Offer::Fetching(percent) => {
                 let words = format!("Downloading Whisper: {percent}%");
                 card.child(
@@ -583,6 +600,7 @@ impl PanelView {
                             div().flex_1().min_w_0().flex().flex_col().gap(px(6.)).child(words.clone()).child(
                                 div()
                                     .id("download-progress")
+                                    .test_support()
                                     .role(Role::ProgressIndicator)
                                     .aria_label(words)
                                     .aria_numeric_value(percent as f64)
@@ -723,6 +741,7 @@ impl PanelView {
                     .child(
                         div()
                             .id("note")
+                            .test_support()
                             .flex_1()
                             .min_w_0()
                             .role(Role::Status)
@@ -743,9 +762,10 @@ impl PanelView {
             .child(controls::title(title, s))
     }
 
-    fn page(&self, id: &'static str) -> gpui_kit::Stateful<gpui_kit::Div> {
+    fn page(&self, id: &'static str) -> Control {
         div()
             .id(id)
+            .test_support()
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -771,6 +791,7 @@ impl PanelView {
         // The model has a page of its own, so its row opens it, as a row of System Settings does.
         let model_row = controls::row("Model", None, s)
             .id("model-row")
+            .test_support()
             .rounded_t(px(s.m.group_radius))
             .role(Role::Button)
             .aria_label(format!("Model, {model}"))
@@ -794,7 +815,7 @@ impl PanelView {
         let mut card = group(s).child(model_row);
         let shortcut = &settings.shortcut;
         if shortcut.shown() {
-            let mut row = controls::row("Shortcut", Some("Shows or hides opendive".into()), s);
+            let mut row = controls::row("Shortcut", Some("Shows or hides Opendive".into()), s);
             if shortcut.offers_default() {
                 row = row.child(
                     push_button(
@@ -1062,8 +1083,14 @@ impl Render for PanelView {
             Some(Page::Model) => self.model_page(window, cx).into_any_element(),
             None => self.main(window, cx).into_any_element(),
         };
+        // A page that went took the keyboard with it, or nothing had it yet.
+        if !self.own.contains_focused(window, cx) {
+            self.own.focus(window, cx);
+        }
         div()
             .id("panel")
+            .test_support()
+            .track_focus(&self.own)
             .size_full()
             .flex()
             .flex_col()
@@ -1143,14 +1170,134 @@ fn hint_under(hint: impl Into<SharedString>, s: Style) -> impl IntoElement {
         .child(controls::note(hint, s.c.secondary, s))
 }
 
-/// A line of the list of steps.
-fn line(s: Style) -> gpui_kit::Div {
-    div().flex().items_center().gap(px(10.)).py(px(3.)).text_size(px(s.m.body))
+/// A stop on the timeline, by what it marks.
+#[derive(Debug, Clone, Copy)]
+enum Node {
+    /// A goal the person gave: a ring while it is worked on, filled once it is over.
+    Goal { now: bool },
+    /// Something done for it, in this colour: filled when it was carried out, a ring when it was
+    /// only shown.
+    Step { color: Hsla, done: bool },
+    /// What is happening now.
+    Now,
 }
 
-fn entry_line(entry: &Entry, index: usize, s: Style) -> impl IntoElement {
+/// How far from a row's top its first line's middle is, where its stop goes.
+fn middle(node: Node, s: Style) -> f32 {
+    let line = (s.m.body * 1.3).round();
+    match node {
+        Node::Goal { .. } => GOAL_SPACE + line / 2.,
+        _ => STEP_SPACE + line / 2.,
+    }
+}
+
+/// Space over a goal, which starts something new, and over a step.
+const GOAL_SPACE: f32 = 8.;
+const STEP_SPACE: f32 = 3.;
+
+/// The rail's width, and the line's.
+const RAIL: f32 = 20.;
+const RAIL_LINE: f32 = 2.;
+
+/// How long one pulse of the stop being worked on takes, and how far its halo spreads, by its size.
+const PULSE: Duration = Duration::from_millis(1400);
+const PULSE_SPREAD: f32 = 2.6;
+
+/// One row of the timeline: the rail, with its stop and the line through it, then the words.
+/// `pulse`: the stop is what is being worked on now, and a halo grows from it and fades.
+fn stop(node: Node, first: bool, last: bool, pulse: bool, words: impl IntoElement, s: Style) -> gpui_kit::Div {
     let c = s.c;
-    let item = |words: String| line(s).id(("entry", index)).role(Role::ListItem).aria_label(words);
+    let at = middle(node, s);
+    let rail_color = c.secondary.opacity(0.35);
+    let (size, mark) = match node {
+        Node::Goal { now: true } => (14., div().border_2().border_color(c.accent)),
+        Node::Goal { now: false } => (14., div().bg(c.accent)),
+        Node::Step { color, done: true } => (8., div().bg(color)),
+        Node::Step { color, done: false } => (8., div().border_1().border_color(color)),
+        Node::Now => (10., div().border_2().border_color(c.accent)),
+    };
+    // The line stops at each stop's edge, so a ring is open in the middle.
+    let x = px((RAIL - RAIL_LINE) / 2.);
+    let mut rail = div().relative().w(px(RAIL)).flex_shrink_0();
+    if !first {
+        rail = rail.child(
+            div()
+                .absolute()
+                .left(x)
+                .top_0()
+                .w(px(RAIL_LINE))
+                .h(px(at - size / 2. - 2.))
+                .bg(rail_color),
+        );
+    }
+    if !last {
+        rail = rail.child(
+            div()
+                .absolute()
+                .left(x)
+                .top(px(at + size / 2. + 2.))
+                .bottom_0()
+                .w(px(RAIL_LINE))
+                .bg(rail_color),
+        );
+    }
+    if pulse {
+        let color = match node {
+            Node::Step { color, .. } => color,
+            _ => c.accent,
+        };
+        let halo = move |spread: f32| {
+            let across = size * spread;
+            div()
+                .absolute()
+                .left(px((RAIL - across) / 2.))
+                .top(px(at - across / 2.))
+                .size(px(across))
+                .rounded_full()
+                .bg(color)
+        };
+        // Kept still when the system asks for less movement.
+        rail = rail.child(if s.reduce_motion {
+            halo(1.8).opacity(0.25).into_any_element()
+        } else {
+            halo(1.)
+                .with_animation("pulse", Animation::new(PULSE).repeat(), move |_, delta| {
+                    let eased = 1. - (1. - delta).powi(2);
+                    halo(1. + (PULSE_SPREAD - 1.) * eased).opacity(0.5 * (1. - eased))
+                })
+                .into_any_element()
+        });
+    }
+    rail = rail.child(
+        mark.absolute()
+            .left(px((RAIL - size) / 2.))
+            .top(px(at - size / 2.))
+            .size(px(size))
+            .rounded_full(),
+    );
+    let (space, indent) = match node {
+        Node::Goal { .. } => (GOAL_SPACE, 4.),
+        _ => (STEP_SPACE, 12.),
+    };
+    div().flex().child(rail).child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .items_start()
+            .gap(px(10.))
+            .pt(px(space))
+            .pb(px(STEP_SPACE))
+            .pl(px(indent))
+            .text_size(px(s.m.body))
+            .line_height(px((s.m.body * 1.3).round()))
+            .child(words),
+    )
+}
+
+/// What a row says to a screen reader, its stop, and its words. `now`: a goal that is being worked on.
+fn entry_line(entry: &Entry, now: bool, s: Style) -> (String, Node, gpui_kit::AnyElement) {
+    let c = s.c;
     match entry {
         Entry::Step(step) => {
             let spoken = is_spoken(&step.command);
@@ -1159,6 +1306,11 @@ fn entry_line(entry: &Entry, index: usize, s: Style) -> impl IntoElement {
                 Command::Done { .. } => c.success,
                 Command::Ask { .. } => c.warning,
                 _ => c.label,
+            };
+            let mark = match &step.command {
+                Command::Done { .. } => c.success,
+                Command::Ask { .. } => c.warning,
+                _ => c.accent,
             };
             let title = step_title(&step.command);
             let place = step_place(step);
@@ -1169,48 +1321,64 @@ fn entry_line(entry: &Entry, index: usize, s: Style) -> impl IntoElement {
             } else {
                 "Shown"
             };
-            let words = [title.as_str(), place.as_str(), state]
+            let label = [title.as_str(), place.as_str(), state]
                 .iter()
                 .filter(|part| !part.is_empty())
                 .copied()
                 .collect::<Vec<_>>()
                 .join(", ");
             let title = div().min_w_0().flex_1().text_color(color).child(title);
-            let mut row = item(words).child(if spoken {
+            let mut row = div().flex().flex_1().min_w_0().gap(px(10.)).child(if spoken {
                 title
             } else {
                 title.overflow_hidden().whitespace_nowrap().text_ellipsis()
             });
             if !place.is_empty() {
-                row = row.child(div().text_size(px(s.m.small)).text_color(c.secondary).child(place));
+                row = row.child(div().flex_shrink_0().text_size(px(s.m.small)).text_color(c.secondary).child(place));
             }
-            if !spoken {
-                let done = div().w(px(40.)).flex().justify_end().text_size(px(s.m.small));
-                row = row.child(if step.performed {
-                    done.text_color(c.success).child("Done")
-                } else {
-                    done.text_color(c.secondary).child("Shown")
-                });
-            }
-            row
+            let node = Node::Step {
+                color: mark,
+                done: step.performed || spoken,
+            };
+            (label, node, row.into_any_element())
         }
-        Entry::Asked(text) => item(text.clone()).child(div().min_w_0().flex_1().text_color(c.warning).child(text.clone())),
-        // The person's own words: what the steps under them are for.
-        Entry::Said(text) => item(text.clone()).child(
+        Entry::Asked(text) => (
+            text.clone(),
+            Node::Step {
+                color: c.warning,
+                done: true,
+            },
             div()
                 .min_w_0()
                 .flex_1()
-                .pt(px(6.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(text.clone()),
+                .text_color(c.warning)
+                .child(text.clone())
+                .into_any_element(),
         ),
-        Entry::Spent(text) => item(text.clone()).child(
+        // The person's own words: what the steps under them are for.
+        Entry::Said(text) => (
+            text.clone(),
+            Node::Goal { now },
+            div()
+                .min_w_0()
+                .flex_1()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(text.clone())
+                .into_any_element(),
+        ),
+        Entry::Spent(text) => (
+            text.clone(),
+            Node::Step {
+                color: c.tertiary,
+                done: true,
+            },
             div()
                 .min_w_0()
                 .flex_1()
                 .text_size(px(s.m.small))
                 .text_color(c.secondary)
-                .child(text.clone()),
+                .child(text.clone())
+                .into_any_element(),
         ),
         Entry::Note { text, about } => {
             let mut words = div()
@@ -1229,7 +1397,14 @@ fn entry_line(entry: &Entry, index: usize, s: Style) -> impl IntoElement {
                         .child(about.clone()),
                 );
             }
-            item(label).child(words)
+            (
+                label,
+                Node::Step {
+                    color: c.tertiary,
+                    done: true,
+                },
+                words.into_any_element(),
+            )
         }
     }
 }
@@ -1261,7 +1436,14 @@ fn aim_mark(aim: Spot, s: Style) -> impl IntoElement {
 fn waveform(levels: &VecDeque<f32>, s: Style) -> impl IntoElement {
     let quiet = LEVELS.saturating_sub(levels.len());
     let bars = std::iter::repeat_n(0., quiet).chain(levels.iter().copied());
-    let mut row = div().id("waveform").flex_shrink_0().flex().items_center().gap(px(1.)).h(px(20.));
+    let mut row = div()
+        .id("waveform")
+        .test_support()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(1.))
+        .h(px(20.));
     for level in bars {
         row = row.child(div().w(px(2.)).h(px(2. + level * 18.)).rounded(px(1.)).bg(s.c.accent));
     }

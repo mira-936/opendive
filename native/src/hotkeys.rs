@@ -135,19 +135,27 @@ impl Keys {
 
 /// Reads keys such as `ctrl+shift+Space`, or says why they cannot be the shortcut.
 pub fn read(keys: &str, mac: bool) -> Result<HotKey, &'static str> {
-    let shortcut: HotKey = keys.parse().map_err(|_| "That key cannot be used.")?;
+    let shortcut: HotKey = keys.parse().map_err(|_| "That key can't be used.")?;
     if shortcut.key == Code::Escape {
-        return Err("Esc is kept for stopping a goal.");
+        return Err("Esc is used to stop a task.");
     }
     // Shift and a letter is only a capital letter.
     if !shortcut.mods.intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER) {
-        return Err(if mac { "Add Cmd, Ctrl or Option." } else { "Add Ctrl or Alt." });
+        return Err(if mac {
+            "Please include Cmd, Ctrl or Option."
+        } else {
+            "Please include Ctrl or Alt."
+        });
     }
     if shortcut == HotKey::new(Some(Modifiers::CONTROL), Code::Space) {
-        return Err("Ctrl+Space is the microphone.");
+        return Err("Ctrl+Space is used for the microphone.");
     }
     if is_reserved(shortcut, mac) {
-        return Err(if mac { "macOS needs that one." } else { "Windows needs that one." });
+        return Err(if mac {
+            "That shortcut is used by macOS."
+        } else {
+            "That shortcut is used by Windows."
+        });
     }
     Ok(shortcut)
 }

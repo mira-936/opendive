@@ -35,11 +35,11 @@ pub fn goes_to(provider: Provider) -> &'static str {
     match provider {
         Provider::OpenRouter | Provider::OpenAi => "The key is kept on this computer and sent only to the provider.",
         Provider::ChatGpt => {
-            "Goals and pictures of your screen go to OpenAI through Codex, and count toward what your plan allows. What you say is written down on this computer."
+            "Tasks and screenshots go to OpenAI through Codex and count toward your plan. Your voice is transcribed on this computer."
         }
-        Provider::Ollama => "Goals and pictures of your screen stay on this computer. What you say is written down on this computer.",
+        Provider::Ollama => "Tasks, screenshots and your voice stay on this computer.",
         Provider::Other => {
-            "Goals and pictures of your screen go to this server, and the key only there. So does what you say, if it takes speech. If not, it is written down on this computer."
+            "Tasks, screenshots and the key go only to this server. Your voice goes there too if it supports speech, or is transcribed on this computer."
         }
     }
 }
@@ -62,21 +62,19 @@ pub enum Said {
 /// What is said of Codex.
 pub fn codex_news(state: &CodexState) -> Vec<Said> {
     match state {
-        CodexState::Ready { models } if !models.is_empty() => vec![Said::Text("Codex is signed in with ChatGPT. No key is needed.")],
-        CodexState::Ready { .. } => vec![Said::Text(
-            "Codex is signed in, but your plan offers no model that can read a picture.",
-        )],
+        CodexState::Ready { models } if !models.is_empty() => vec![Said::Text("Signed in to Codex with ChatGPT. No key needed.")],
+        CodexState::Ready { .. } => vec![Said::Text("Signed in to Codex, but your plan has no model that can read images.")],
         CodexState::Missing => vec![
-            Said::Text("Codex, OpenAI's own program, was not found. Install it, then sign in with ChatGPT. In a terminal:"),
+            Said::Text("Codex isn't installed. Install it and sign in with ChatGPT. In a terminal:"),
             Said::Typed("npm install -g @openai/codex"),
             Said::Typed("codex login"),
         ],
         CodexState::SignedOut => vec![
-            Said::Text("Codex is here, but not signed in. In a terminal, run this and sign in with ChatGPT:"),
+            Said::Text("Codex isn't signed in. Run this in a terminal and sign in with ChatGPT:"),
             Said::Typed("codex login"),
         ],
         CodexState::OtherAccount => vec![
-            Said::Text("Codex is signed in with an API key, which is paid for by use. In a terminal, run this and sign in with ChatGPT:"),
+            Said::Text("Codex is using an API key, which is billed by use. To use your ChatGPT plan, run this in a terminal:"),
             Said::Typed("codex login"),
         ],
         CodexState::Failed { message } => vec![Said::Failed(message.clone())],
@@ -86,10 +84,10 @@ pub fn codex_news(state: &CodexState) -> Vec<Said> {
 /// What is said of Ollama.
 pub fn ollama_news(state: &OllamaState) -> Vec<Said> {
     match state {
-        OllamaState::Ready { .. } => vec![Said::Text("Ollama is running. Only models that can read a picture are listed.")],
-        OllamaState::Missing => vec![Said::Text("Ollama is not running. Open it, or install it from ollama.com.")],
+        OllamaState::Ready { .. } => vec![Said::Text("Ollama is running. Only models that can read images are shown.")],
+        OllamaState::Missing => vec![Said::Text("Ollama isn't running. Please open it, or install it from ollama.com.")],
         OllamaState::NoModels => vec![
-            Said::Text("Ollama has no model that can read a picture. In a terminal, get one:"),
+            Said::Text("Ollama has no model that can read images. Get one in a terminal:"),
             Said::Typed("ollama pull qwen3-vl:4b"),
         ],
         OllamaState::Failed { message } => vec![Said::Failed(message.clone())],
@@ -244,7 +242,7 @@ impl ModelSettings {
                     if index == 0 {
                         Offered {
                             value: String::new(),
-                            label: format!("{} (the usual one)", each.label),
+                            label: format!("{} (most commonly used)", each.label),
                         }
                     } else {
                         each
@@ -298,7 +296,7 @@ impl ModelSettings {
 
     /// Said under the model: for one that is written by hand.
     pub fn model_hint(&self) -> Option<&'static str> {
-        (self.custom || self.server()).then_some("Any model that can read a picture.")
+        (self.custom || self.server()).then_some("Any model that can read images.")
     }
 
     /// A key saved for this provider stays as it is unless another is written. A server's stays
@@ -324,7 +322,7 @@ impl ModelSettings {
                     format!("Saved, ends in {}", saved.key_end)
                 }
             }
-            _ if self.server() => "Only if it wants one".to_owned(),
+            _ if self.server() => "Only if the server needs one".to_owned(),
             _ => "Paste your key".to_owned(),
         }
     }
@@ -347,7 +345,7 @@ impl ModelSettings {
                 said: self
                     .codex
                     .as_ref()
-                    .map_or_else(|| vec![Said::Text("Looking for Codex.")], codex_news),
+                    .map_or_else(|| vec![Said::Text("Looking for Codex…")], codex_news),
                 check_again: self.codex.as_ref().is_some_and(|state| !matches!(state, CodexState::Ready { .. })),
             }),
             Provider::Ollama => Some(Program {
@@ -355,7 +353,7 @@ impl ModelSettings {
                 said: self
                     .ollama
                     .as_ref()
-                    .map_or_else(|| vec![Said::Text("Looking for Ollama.")], ollama_news),
+                    .map_or_else(|| vec![Said::Text("Looking for Ollama…")], ollama_news),
                 check_again: self
                     .ollama
                     .as_ref()
@@ -397,7 +395,7 @@ impl ModelSettings {
     /// Everything spent, for a provider that takes a key: a subscription and a model of one's own
     /// add nothing to it.
     pub fn spent(&self) -> Option<String> {
-        (!self.spent.is_empty() && takes_key(self.provider)).then(|| format!("Spent through opendive on this computer: {}.", self.spent))
+        (!self.spent.is_empty() && takes_key(self.provider)).then(|| format!("Spent so far: {}.", self.spent))
     }
 
     /// Providers name their models differently, so a model chosen for one is not carried to the other.

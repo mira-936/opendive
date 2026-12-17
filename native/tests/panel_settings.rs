@@ -85,7 +85,7 @@ fn shows_everything_spent_so_far_once_there_is_any() {
 
     assert_eq!(
         window.model_page().spent().as_deref(),
-        Some("Spent through opendive on this computer: $1.0234 and 1,200 tokens.")
+        Some("Spent so far: $1.0234 and 1,200 tokens.")
     );
 }
 
@@ -284,10 +284,10 @@ fn asks_for_no_key_and_says_where_the_pictures_and_the_voice_go() {
     assert!(!page.asks_key());
     assert!(!page.asks_address());
     assert!(page.has_model());
-    assert_eq!(status(&window), "Codex is signed in with ChatGPT. No key is needed.");
+    assert_eq!(status(&window), "Signed in to Codex with ChatGPT. No key needed.");
     let (note, _) = page.note();
     assert!(note.contains("go to OpenAI through Codex"));
-    assert!(note.contains("What you say is written down on this computer."));
+    assert!(note.contains("Your voice is transcribed on this computer."));
 }
 
 #[test]
@@ -299,7 +299,7 @@ fn asks_codex_only_once_its_provider_is_chosen_and_cannot_be_saved_until_it_answ
     window.on_model_page(|page| page.choose_provider(Provider::ChatGpt));
 
     assert_eq!(window.sent("codexState"), strings(&["codexState"]));
-    assert_eq!(status(&window), "Looking for Codex.");
+    assert_eq!(status(&window), "Looking for Codex…");
     assert!(!window.model_page().ready());
 }
 
@@ -316,11 +316,11 @@ fn says_what_to_do_when_codex_is_not_ready_and_looks_again_when_asked() {
     };
 
     check(&mut window, CodexState::SignedOut);
-    assert!(status(&window).contains("not signed in"));
+    assert!(status(&window).contains("isn't signed in"));
     assert!(status(&window).contains("codex login"));
 
     check(&mut window, CodexState::OtherAccount);
-    assert!(status(&window).contains("paid for by use"));
+    assert!(status(&window).contains("billed by use"));
     assert!(!window.model_page().ready());
 
     check(
@@ -341,7 +341,7 @@ fn offers_the_models_of_the_plan_and_saves_the_one_picked() {
     let mut window = start(with_codex(Some(codex_ready())));
     choose(&mut window, Provider::ChatGpt);
     let labels: Vec<String> = window.model_page().choices().into_iter().map(|(_, label)| label).collect();
-    assert_eq!(labels, strings(&["First (the usual one)", "Second"]));
+    assert_eq!(labels, strings(&["First (most commonly used)", "Second"]));
 
     window.on_model_page(|page| page.pick_model("second"));
     window.save_model();
@@ -387,7 +387,7 @@ fn leaves_an_answer_from_codex_that_comes_once_another_provider_is_chosen() {
     window.on_model_page(|page| page.codex_answered(codex_ready()));
     window.on_model_page(|page| page.choose_provider(Provider::ChatGpt));
 
-    assert_eq!(status(&window), "Looking for Codex.");
+    assert_eq!(status(&window), "Looking for Codex…");
 }
 
 // For Ollama.
@@ -413,8 +413,7 @@ fn asks_for_no_key_and_saves_the_model_picked() {
     let labels: Vec<String> = page.choices().into_iter().map(|(_, label)| label).collect();
     assert_eq!(labels, strings(&["sees:4b", "sees:8b"]));
     let (note, _) = page.note();
-    assert!(note.contains("stay on this computer"));
-    assert!(note.contains("What you say is written down on this computer."));
+    assert!(note.contains("your voice stay on this computer"));
 
     window.on_model_page(|page| page.pick_model("sees:8b"));
     window.save_model();
@@ -439,7 +438,7 @@ fn saves_the_first_model_by_name_when_none_was_picked_or_the_saved_one_is_gone()
 fn says_what_to_do_when_ollama_is_not_ready_and_looks_again_when_asked() {
     let mut window = open();
     choose(&mut window, Provider::Ollama);
-    assert!(status(&window).contains("Ollama is not running."));
+    assert!(status(&window).contains("Ollama isn't running."));
     assert!(!window.model_page().ready());
 
     *window.desktop.ollama.borrow_mut() = OllamaState::NoModels;
@@ -459,7 +458,7 @@ fn says_what_to_do_when_ollama_is_not_ready_and_looks_again_when_asked() {
 fn needs_an_address_and_a_model_and_no_key() {
     let mut window = open();
     choose(&mut window, Provider::Other);
-    assert_eq!(window.model_page().key_placeholder(), "Only if it wants one");
+    assert_eq!(window.model_page().key_placeholder(), "Only if the server needs one");
     assert!(!window.model_page().ready());
 
     window.on_model_page(|page| page.write_address(ADDRESS));
@@ -484,7 +483,7 @@ fn shows_what_is_saved_and_its_key_only_for_its_own_address() {
 
     window.on_model_page(|page| page.write_address("https://elsewhere.example.com/v1"));
 
-    assert_eq!(window.model_page().key_placeholder(), "Only if it wants one");
+    assert_eq!(window.model_page().key_placeholder(), "Only if the server needs one");
 }
 
 #[test]

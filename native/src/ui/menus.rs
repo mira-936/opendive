@@ -54,21 +54,21 @@ fn choose<A: Action>(signals: &Signals, choice: Choice, cx: &mut App) {
 pub fn set(newer: Option<&str>, cx: &mut App) {
     let mut app = vec![MenuItem::action("Settings…", OpenSettings), MenuItem::separator()];
     if let Some(newer) = newer {
-        app.push(MenuItem::action(format!("Get opendive {newer}…"), GetUpdate));
+        app.push(MenuItem::action(format!("Get Opendive {newer}…"), GetUpdate));
         app.push(MenuItem::separator());
     }
     app.extend([
         MenuItem::os_submenu("Services", SystemMenuType::Services),
         MenuItem::separator(),
-        MenuItem::action("Hide opendive", Hide),
+        MenuItem::action("Hide Opendive", Hide),
         MenuItem::action("Hide Others", HideOthers),
         MenuItem::action("Show All", ShowAll),
         MenuItem::separator(),
-        MenuItem::action("Quit opendive", Quit),
+        MenuItem::action("Quit Opendive", Quit),
     ]);
     cx.set_menus([
         Menu {
-            name: "opendive".into(),
+            name: "Opendive".into(),
             items: app,
             disabled: false,
         },

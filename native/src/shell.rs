@@ -100,7 +100,7 @@ fn panel_options(cx: &App) -> WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(440.), px(600.)), cx))),
         window_min_size: Some(size(px(380.), px(460.))),
         titlebar: Some(TitlebarOptions {
-            title: Some("opendive".into()),
+            title: Some("Opendive".into()),
             appears_transparent: false,
             traffic_light_position: None,
         }),

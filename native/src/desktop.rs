@@ -13,7 +13,7 @@ pub use opendive_model::ollama::State as OllamaState;
 pub use opendive_model::{Provider, Spent};
 
 /// Said when something failed and gave no reason.
-pub const NO_REASON: &str = "It failed without saying why. The log in the settings may tell.";
+pub const NO_REASON: &str = "Something went wrong. The log in Settings may have details.";
 
 /// The sentence to show for a failure: its own, or a plain one when it brought none.
 pub fn message_of(error: &str) -> String {

@@ -31,7 +31,7 @@ impl TrayMenu {
             .and_then(|menu| {
                 let icon = icon().ok_or("its picture could not be read")?;
                 TrayIconBuilder::new()
-                    .with_tooltip("opendive")
+                    .with_tooltip("Opendive")
                     .with_menu(Box::new(menu))
                     .with_menu_on_left_click(false)
                     .with_icon(icon)

@@ -9,6 +9,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use gpui_kit::base::{ObservedElement, TestSupportExt};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{Sizable, Size};
 use gpui_kit::prelude::*;
@@ -49,17 +50,22 @@ fn ring(s: Style) -> impl FnOnce(StyleRefinement) -> StyleRefinement {
 }
 
 /// Takes the keyboard by Tab where the system's controls do, with the ring when it has it.
-fn focusable(element: Stateful<Div>, focus: Option<&FocusHandle>, s: Style) -> Stateful<Div> {
+fn focusable(element: Control, focus: Option<&FocusHandle>, s: Style) -> Control {
     match focus {
         Some(handle) if s.keyboard => element.track_focus(&handle.clone().tab_stop(true)).focus_visible(ring(s)),
         _ => element,
     }
 }
 
+/// A control as the panel builds it. Tests built with the kit's test support find it by its id, and
+/// read its role, name and place; in the app it is the plain element.
+pub type Control = ObservedElement<Stateful<Div>>;
+
 /// The plate every push button, pop-up button and segment sits on.
-fn plate(id: ElementId, s: Style) -> Stateful<Div> {
+fn plate(id: ElementId, s: Style) -> Control {
     div()
         .id(id)
+        .test_support()
         .h(px(s.m.control))
         .flex()
         .flex_shrink_0()
@@ -80,7 +86,7 @@ pub fn push_button(
     enabled: bool,
     s: Style,
     focus: Option<&FocusHandle>,
-) -> Stateful<Div> {
+) -> Control {
     button(id.into(), label.into(), None, kind, enabled, s, focus)
 }
 
@@ -96,7 +102,7 @@ pub fn marked_button(
     focus: Option<&FocusHandle>,
     symbols: &Symbols,
     window: &Window,
-) -> Stateful<Div> {
+) -> Control {
     button(id.into(), label.into(), Some((mark, symbols, window)), kind, enabled, s, focus)
 }
 
@@ -108,7 +114,7 @@ fn button(
     enabled: bool,
     s: Style,
     focus: Option<&FocusHandle>,
-) -> Stateful<Div> {
+) -> Control {
     let c = s.c;
     let (fill, hover, pressed, text) = match kind {
         Kind::Plain => (c.control, c.control_hover, c.control_pressed, c.label),
@@ -156,7 +162,7 @@ pub fn segmented<T: Copy + PartialEq + 'static>(
     s: Style,
     focus: Vec<Option<FocusHandle>>,
     mut change: Vec<Listener>,
-) -> Stateful<Div> {
+) -> Control {
     let c = s.c;
     let mut group = plate(id.into(), s)
         .w(px(width))
@@ -176,6 +182,7 @@ pub fn segmented<T: Copy + PartialEq + 'static>(
         }
         let part = div()
             .id((id, index))
+            .test_support()
             .flex_1()
             .h_full()
             .flex()
@@ -232,7 +239,7 @@ pub fn pop_up_button(
     area: &Area,
     symbols: &Symbols,
     window: &Window,
-) -> Stateful<Div> {
+) -> Control {
     let c = s.c;
     let shown: SharedString = shown.into();
     let text = if enabled { c.label } else { c.tertiary };
@@ -316,10 +323,11 @@ pub fn text_field(state: &Entity<InputState>, label: &'static str, focused: bool
 }
 
 /// Words that open something, in the link colour.
-pub fn link(id: &'static str, label: impl Into<SharedString>, s: Style, focus: Option<&FocusHandle>) -> Stateful<Div> {
+pub fn link(id: &'static str, label: impl Into<SharedString>, s: Style, focus: Option<&FocusHandle>) -> Control {
     let label: SharedString = label.into();
     let element = div()
         .id(id)
+        .test_support()
         .h(px(s.m.control))
         .flex()
         .items_center()
@@ -335,11 +343,12 @@ pub fn link(id: &'static str, label: impl Into<SharedString>, s: Style, focus: O
 }
 
 /// Words that are a button without a plate, as a toolbar's are: quiet until pressed.
-pub fn quiet_button(id: &'static str, label: impl Into<SharedString>, s: Style, focus: Option<&FocusHandle>) -> Stateful<Div> {
+pub fn quiet_button(id: &'static str, label: impl Into<SharedString>, s: Style, focus: Option<&FocusHandle>) -> Control {
     let label: SharedString = label.into();
     let c = s.c;
     let element = div()
         .id(id)
+        .test_support()
         .h(px(s.m.control))
         .min_w_0()
         .px(px(6.))
@@ -360,10 +369,11 @@ pub fn quiet_button(id: &'static str, label: impl Into<SharedString>, s: Style, 
 }
 
 /// Back to the page this one was opened from: the system's back mark, named "Back".
-pub fn back_button(s: Style, focus: Option<&FocusHandle>, symbols: &Symbols, window: &Window) -> Stateful<Div> {
+pub fn back_button(s: Style, focus: Option<&FocusHandle>, symbols: &Symbols, window: &Window) -> Control {
     let c = s.c;
     let button = div()
         .id("back")
+        .test_support()
         .flex()
         .flex_shrink_0()
         .items_center()
@@ -445,6 +455,7 @@ pub fn note(text: impl Into<SharedString>, color: Hsla, s: Style) -> Div {
 pub fn title(text: &'static str, s: Style) -> AnyElement {
     div()
         .id("title")
+        .test_support()
         .role(Role::Heading)
         .aria_level(1)
         .aria_label(text)

@@ -10,10 +10,10 @@ const MODIFIERS: [&str; 5] = ["Control", "Shift", "Alt", "Meta", "AltGraph"];
 
 /// Said while keys are waited for and only those held with them came: the rest went to the program
 /// that holds them.
-pub const HELD_ELSEWHERE: &str = "Nothing yet. Another program may hold those keys.";
+pub const HELD_ELSEWHERE: &str = "Nothing happened. Another app may be using those keys.";
 
 /// Said when the shortcut does nothing because another program holds it.
-pub const TAKEN: &str = "Another program holds these keys. Choose others.";
+pub const TAKEN: &str = "Another app is using these keys. Please choose others.";
 
 /// One key pressed or let go, with the keys held with it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

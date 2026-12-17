@@ -1,4 +1,4 @@
-// Draws opendive's icons: a deep blue pointer on a bright sky under glass, with light where it points.
+// Draws opendive's icons: a deep blue pointer with sparks at its tip, on a bright sky under glass.
 //
 //     swift native/icons/make.swift native/icons
 //
@@ -6,7 +6,27 @@
 // the menu bar's template image (tray-template.png, tray-template@2x.png) and the Windows tray icon
 // (tray.png, tray@2x.png). Each platform has its own: macOS's sits in a rounded square with a margin
 // round it, as Apple's grid has it; Windows's fills its square with gentler corners, as Fluent's do.
-// The smallest sizes keep the pointer alone, larger and plain, so they stay sharp.
+// The smallest sizes draw the pointer and its sparks larger and plain, so they stay sharp.
+//
+// The pointer and its sparks are Hugeicons' "cursor magic selection 04", from
+// @hugeicons/core-free-icons 4.5.0, under the MIT License:
+//
+// Copyright (c) 2025 Hugeicons
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+// associated documentation files (the "Software"), to deal in the Software without restriction,
+// including without limitation the rights to use, copy, modify, merge, publish, distribute,
+// sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all copies or
+// substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+// NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+// DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+// OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 import AppKit
 import CoreGraphics
@@ -17,14 +37,46 @@ let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
 enum Kind { case mac, windows, template }
 
-/// The pointer: an arrowhead with no tail, tip at the origin, pointing up and to the left, a unit
-/// across. Its back bows out a little.
-func pointer() -> CGPath {
+/// The pointer and the rays at its tip, on Hugeicons' grid of 24: see the notice at the top.
+let cursor = "M12.669 8.35811L17.6969 10.3256C20.5969 11.4604 22.0469 12.0277 21.9988 12.9278C21.9508 13.8278 20.4375 14.2405 17.4111 15.0659C16.5099 15.3117 16.0593 15.4346 15.7469 15.7469C15.4346 16.0593 15.3117 16.5099 15.0659 17.4111C14.2405 20.4375 13.8278 21.9508 12.9278 21.9988C12.0277 22.0469 11.4604 20.5969 10.3256 17.6969L8.35811 12.669C7.17004 9.63279 6.57601 8.1147 7.34535 7.34535C8.1147 6.57601 9.63279 7.17004 12.669 8.35811Z"
+let rays = "M9 4V2M5 5L3.5 3.5M4 9H2M5 13L3.5 14.5M14.5 3.5L13 5"
+
+/// An SVG path of absolute moves, lines and cubic curves, as those two are written.
+func path(_ d: String) -> CGPath {
     let path = CGMutablePath()
-    path.move(to: .zero)
-    path.addLine(to: CGPoint(x: 1, y: 0.46))
-    path.addQuadCurve(to: CGPoint(x: 0.46, y: 1), control: CGPoint(x: 0.8, y: 0.8))
-    path.closeSubpath()
+    var words: [String] = []
+    var word = ""
+    for ch in d {
+        if ch.isLetter {
+            if !word.isEmpty { words.append(word); word = "" }
+            words.append(String(ch))
+        } else if ch == " " || ch == "," {
+            if !word.isEmpty { words.append(word); word = "" }
+        } else {
+            word.append(ch)
+        }
+    }
+    if !word.isEmpty { words.append(word) }
+    var at = 0
+    var now = CGPoint.zero
+    func number() -> CGFloat { defer { at += 1 }; return CGFloat(Double(words[at])!) }
+    while at < words.count {
+        let command = words[at]
+        at += 1
+        switch command {
+        case "M": now = CGPoint(x: number(), y: number()); path.move(to: now)
+        case "L": now = CGPoint(x: number(), y: number()); path.addLine(to: now)
+        case "H": now = CGPoint(x: number(), y: now.y); path.addLine(to: now)
+        case "V": now = CGPoint(x: now.x, y: number()); path.addLine(to: now)
+        case "C":
+            let one = CGPoint(x: number(), y: number())
+            let two = CGPoint(x: number(), y: number())
+            now = CGPoint(x: number(), y: number())
+            path.addCurve(to: now, control1: one, control2: two)
+        case "Z": path.closeSubpath()
+        default: fatalError("not read: \(command)")
+        }
+    }
     return path
 }
 
@@ -77,25 +129,28 @@ func draw(_ kind: Kind, _ size: Int) -> CGImage {
         sky(cx, body, rich)
     }
 
-    // The pointer, pointing up and to the left. Its corners are
-    // rounded; small, it is drawn larger and plain.
-    let across: CGFloat = kind == .template ? 660 : small ? 600 : 360
-    let tip = kind == .template ? CGPoint(x: 200, y: 180) : small ? CGPoint(x: 230, y: 220) : CGPoint(x: 375, y: 360)
-    var place = CGAffineTransform(translationX: tip.x, y: tip.y).rotated(by: 0).scaledBy(x: across, y: across)
-    let sharp = pointer().copy(using: &place)!
-    let round: CGFloat = kind == .template || small ? 40 : 46
-    let arrow = sharp.union(sharp.copy(strokingWithWidth: round, lineCap: .round, lineJoin: .round, miterLimit: 10))
+    // The pointer and its rays, from the grid of 24. Small, they are drawn larger and bolder.
+    let scale: CGFloat = kind == .template ? 46 : small ? 38 : 29
+    let middle = CGPoint(x: 12, y: 12)
+    var place = CGAffineTransform(translationX: 512 - middle.x * scale, y: 512 - middle.y * scale).scaledBy(x: scale, y: scale)
+    let sharp = path(cursor).copy(using: &place)!
+    let arrow = sharp.union(sharp.copy(strokingWithWidth: 1.5 * scale, lineCap: .round, lineJoin: .round, miterLimit: 10))
+    let ray = path(rays).copy(using: &place)!
+    let rayWidth: CGFloat = (kind == .template || small ? 2.2 : 1.6) * scale
+    let tip = CGPoint(x: 7.3, y: 7.3).applying(place)
 
     if rich {
-        // Light where it points, as from a click.
+        // Light where it points, and the rays, bright as sparks.
         cx.saveGState()
         cx.addPath(body!)
         cx.clip()
-        glow(cx, 0xffffff, 0.75, at: tip, radius: 190)
-        cx.setShadow(offset: .zero, blur: 16, color: color(0xffffff, 0.8))
-        cx.setStrokeColor(color(0xffffff, 0.55))
-        cx.setLineWidth(10)
-        cx.strokeEllipse(in: CGRect(x: tip.x - 120, y: tip.y - 120, width: 240, height: 240))
+        glow(cx, 0xffffff, 0.7, at: tip, radius: 230)
+        cx.setShadow(offset: .zero, blur: 18, color: color(0xffffff, 0.9))
+        cx.addPath(ray)
+        cx.setStrokeColor(color(0xffffff))
+        cx.setLineWidth(rayWidth)
+        cx.setLineCap(.round)
+        cx.strokePath()
         cx.restoreGState()
 
         // Deep blue, lit from above, with a glow of violet under it.
@@ -119,9 +174,15 @@ func draw(_ kind: Kind, _ size: Int) -> CGImage {
         cx.restoreGState()
         glass(cx, body!)
     } else {
+        let ink = kind == .template ? color(0x000000) : color(0x0b1450)
         cx.addPath(arrow)
-        cx.setFillColor(kind == .template ? color(0x000000) : color(0x0b1450))
+        cx.setFillColor(ink)
         cx.fillPath()
+        cx.addPath(ray)
+        cx.setStrokeColor(ink)
+        cx.setLineWidth(rayWidth)
+        cx.setLineCap(.round)
+        cx.strokePath()
     }
     return cx.makeImage()!
 }

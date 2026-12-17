@@ -230,7 +230,7 @@ fn moves_the_goal_into_the_list_once_the_model_is_asked_and_frees_the_box() {
     window.asking(1);
 
     assert_eq!(window.line(), "");
-    assert_eq!(window.panel.placeholder(), "Say what to change");
+    assert_eq!(window.panel.placeholder(), "Add something to the task");
     assert_eq!(window.list()[0], "open the settings");
 }
 
@@ -286,7 +286,7 @@ fn points_at_the_stop_button_when_another_program_holds_the_esc_key() {
 
     window.tell(Progress::Asking { turn: 1, esc: false });
 
-    assert_eq!(window.note(), "Press Stop to end it.");
+    assert_eq!(window.note(), "Press Stop to end.");
 }
 
 #[test]
@@ -298,7 +298,7 @@ fn says_it_is_stopping_when_esc_was_pressed_and_the_button_cannot_be_pressed_twi
     // The computer hears the key and tells the panel.
     window.tell(Progress::Stopping);
 
-    assert_eq!(window.note(), "Stopping. Nothing more will be clicked or typed.");
+    assert_eq!(window.note(), "Stopping…");
     assert_eq!(window.panel.stop_button(), Some(false));
     window.press_stop();
     assert!(window.sent("stop").is_empty());
@@ -343,7 +343,7 @@ fn says_when_it_gave_up() {
 
     window.finish(Ending::OutOfTurns);
 
-    assert_eq!(window.list(), strings(&["Gave up: it did not finish in the turns it has"]));
+    assert_eq!(window.list(), strings(&["Stopped: ran out of steps before finishing"]));
     assert_eq!(window.line(), "");
 }
 
@@ -494,7 +494,7 @@ fn is_added_up_while_the_goal_is_worked_on_and_listed_with_the_total_once_it_end
         summary: "Opened.".to_owned(),
     });
 
-    assert_eq!(window.list().last().unwrap(), "Spent $0.02 · $1.02 in all");
+    assert_eq!(window.list().last().unwrap(), "Cost $0.02 · $1.02 in total");
 }
 
 #[test]
@@ -506,13 +506,13 @@ fn is_listed_for_a_goal_that_failed_and_starts_again_with_the_next_one() {
     window.asking(1);
     window.pay(1.0, 51.0);
     window.fail("The model could not be reached.");
-    assert_eq!(window.list().last().unwrap(), "Spent $0.01 · $0.51 in all");
+    assert_eq!(window.list().last().unwrap(), "Cost $0.01 · $0.51 in total");
 
     window.run("open the settings");
     window.asking(1);
     window.pay(2.0, 53.0);
     window.finish(Ending::Stopped);
-    assert_eq!(window.list().last().unwrap(), "Spent $0.02 · $0.53 in all");
+    assert_eq!(window.list().last().unwrap(), "Cost $0.02 · $0.53 in total");
 }
 
 #[test]
@@ -548,7 +548,7 @@ fn says_what_is_about_to_happen_and_that_it_waits() {
         strings(&["write to Dana", "Click “Send” in Mail?", "Waiting for your approval"])
     );
     assert_eq!(window.panel.answer(), Some(Answer::Approval(7)));
-    assert_eq!(Answer::Approval(7).hint(), "Or say what to do instead.");
+    assert_eq!(Answer::Approval(7).hint(), "Or tell it what to do instead.");
     assert!(window.sent("approve").is_empty());
 }
 
@@ -626,7 +626,7 @@ fn lists_the_question_whole_and_offers_yes_and_no() {
 
     assert_eq!(window.list(), strings(&["write to Dana", "Send this email to Dana?"]));
     assert_eq!(window.panel.answer(), Some(Answer::Question));
-    assert_eq!(Answer::Question.hint(), "Or write an answer.");
+    assert_eq!(Answer::Question.hint(), "Or type an answer.");
 }
 
 #[test]
@@ -771,7 +771,7 @@ fn says_when_a_newer_version_is_out_and_opens_the_account_page_for_it() {
     let desktop = FakeDesktop::default();
     *desktop.newer.borrow_mut() = "0.2.0".to_owned();
     let mut window = start(desktop);
-    assert_eq!(window.panel.newer().as_deref(), Some("Version 0.2.0 is out"));
+    assert_eq!(window.panel.newer().as_deref(), Some("Version 0.2.0 is available"));
 
     window.panel.get_update();
 

@@ -12,7 +12,7 @@ use opendive_native::model_settings::ModelSettings;
 use opendive_native::panel::Panel;
 use opendive_native::shortcut::KeyPress;
 
-pub const DRY_RUN: &str = "Dry-run shows where it would act. Nothing is clicked or typed.";
+pub const DRY_RUN: &str = "Dry-run shows each step without doing it.";
 
 pub struct Window {
     pub desktop: Rc<FakeDesktop>,
