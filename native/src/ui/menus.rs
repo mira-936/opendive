@@ -12,7 +12,7 @@ gpui_kit::actions!(
     [
         /// Shows the panel with its settings open.
         OpenSettings,
-        /// Opens the account page, where the newer version is.
+        /// Opens the website, where the newer version is.
         GetUpdate,
         Quit,
         Hide,

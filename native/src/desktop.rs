@@ -153,7 +153,7 @@ pub trait Desktop {
     fn spent(&self) -> Spent;
     /// Asks whether a newer version is out. Answered with [`Message::Newer`].
     fn ask_update(&self);
-    /// Opens the account page in the browser, where the newest installer is.
+    /// Opens the website in the browser, where the newest installer is.
     fn get_update(&self) -> Result<(), String>;
     /// Takes a picture of the screen. Answered with [`Message::Looked`].
     fn look(&self);

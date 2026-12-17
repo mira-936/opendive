@@ -393,7 +393,7 @@ impl PanelView {
             )
     }
 
-    /// The account page, from the app's menu.
+    /// The website, from the app's menu.
     pub fn get_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.act(window, cx, Panel::get_update);
     }

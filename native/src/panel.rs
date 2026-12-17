@@ -890,7 +890,7 @@ impl Panel {
         }
     }
 
-    /// "Version 0.2.0 is out": the account page opens, where the installer is.
+    /// "Version 0.2.0 is out": the website opens, where the installer is.
     pub fn get_update(&mut self) {
         if let Err(failure) = self.desktop.get_update() {
             self.error = message_of(&failure);

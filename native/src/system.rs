@@ -27,8 +27,8 @@ use crate::hotkeys::{Keys, Pressed};
 use crate::input::MainInput;
 use crate::log;
 
-/// What the app is known as to the system. It is also where the Tauri app kept its files, so the
-/// settings, the key and the voice file carry over.
+/// What the app is known as to the system, and the folder its settings, its key and the voice file
+/// are kept under. Versions before this one used it too, so those carry over.
 pub const IDENTIFIER: &str = "com.opendive.app";
 
 /// How finely the panel's copy of the picture is kept, from 1 to 100.
@@ -47,7 +47,7 @@ const CHATGPT: &str = "ChatGPT";
 /// What the panel is told when opendive's own work broke, as a crash does. The crash is in the log.
 const BROKE: &str = "Something went wrong in Opendive. Details are in the log.";
 
-/// The same, for a goal: as the Tauri app said it.
+/// The same, for a goal.
 const GOAL_BROKE: &str = "Something went wrong in Opendive, so the task stopped. Details are in the log.";
 
 /// What writes down something that was said, or says why it could not.
@@ -86,7 +86,7 @@ pub enum Choice {
     Show,
     Stop,
     Settings,
-    /// Opens the account page, where the newer version is.
+    /// Opens the website, where the newer version is.
     Update,
     Quit,
 }
@@ -332,7 +332,7 @@ impl Desktop for SystemDesktop {
     }
 
     fn get_update(&self) -> Result<(), String> {
-        open::that_detached(update::ACCOUNT).map_err(|error| format!("The browser could not be opened: {error}"))
+        open::that_detached(update::DOWNLOADS).map_err(|error| format!("The browser could not be opened: {error}"))
     }
 
     fn look(&self) {
