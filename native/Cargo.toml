@@ -45,5 +45,13 @@ gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "c
 # no Metal compiler, which only a full Xcode has.
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["runtime_shaders"] }
 
+[build-dependencies]
+# The Windows app icon, put into the program.
+embed-resource = "3"
+
+[dev-dependencies]
+# The kit's headless windows, for tests that draw the panel and press its controls.
+gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component", "assets", "test-support"] }
+
 [lints]
 workspace = true

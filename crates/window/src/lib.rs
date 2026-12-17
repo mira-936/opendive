@@ -17,6 +17,20 @@ pub mod look;
 mod mac;
 pub mod menu;
 
+/// Runs `work` on the main thread and gives what it gave, waiting for it. Some of macOS may only be
+/// asked from there, such as the keyboard layout that pressing a letter looks up: asked from another
+/// thread, macOS ends the app. Elsewhere it runs where it is.
+pub fn on_main<R: Send>(work: impl FnOnce() -> R + Send) -> R {
+    #[cfg(target_os = "macos")]
+    {
+        mac::on_main(work)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        work()
+    }
+}
+
 /// Clicks, and the pointer, go through the window to whatever is under it.
 pub fn pass_clicks_through(window: &impl HasWindowHandle) {
     system::pass_clicks_through(window);

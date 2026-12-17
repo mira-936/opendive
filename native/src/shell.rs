@@ -97,8 +97,8 @@ pub fn run() {
 /// make it larger, down to the size it opens at less a little.
 fn panel_options(cx: &App) -> WindowOptions {
     WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(400.), px(560.)), cx))),
-        window_min_size: Some(size(px(340.), px(440.))),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(440.), px(600.)), cx))),
+        window_min_size: Some(size(px(380.), px(460.))),
         titlebar: Some(TitlebarOptions {
             title: Some("opendive".into()),
             appears_transparent: false,

@@ -32,3 +32,8 @@ unsafe_op_in_unsafe_fn = "deny"
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 undocumented_unsafe_blocks = "warn"
+
+# Runs on the process's own main thread, which the test harness keeps for itself.
+[[test]]
+name = "main_thread"
+harness = false

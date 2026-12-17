@@ -11,6 +11,7 @@ pub mod companion;
 pub mod desktop;
 pub mod fakes;
 pub mod hotkeys;
+pub mod input;
 pub mod log;
 pub mod model_settings;
 pub mod models;

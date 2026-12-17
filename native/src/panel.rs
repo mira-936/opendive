@@ -2,6 +2,7 @@
 //! to ask for the next thing. Here is only what it shows and what it does when pressed; the drawing
 //! is in [`crate::ui`].
 
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 use opendive_core::{Command, Ending, Mode, Point, Spot, Step};
@@ -134,6 +135,9 @@ pub struct SettingsView {
     pub log_problem: String,
 }
 
+/// How many of the microphone's levels are kept to be drawn: the last few seconds.
+pub const LEVELS: usize = 60;
+
 pub struct Panel {
     desktop: Rc<dyn Desktop>,
     mac: bool,
@@ -161,6 +165,8 @@ pub struct Panel {
     spent: Spent,
     error: String,
     voice: Voice,
+    /// How loud the microphone was lately, oldest first, while it is open.
+    levels: VecDeque<f32>,
     offer: Option<Offer>,
     /// What is shown in place of everything under the title bar: the last of these. Back leaves the
     /// one before it.
@@ -214,6 +220,7 @@ impl Panel {
             spent: Spent::default(),
             error: String::new(),
             voice: Voice::Off,
+            levels: VecDeque::new(),
             offer: None,
             pages: Vec::new(),
             settings: None,
@@ -339,6 +346,11 @@ impl Panel {
             return Some(Answer::Question);
         }
         self.approval.map(Answer::Approval)
+    }
+
+    /// How loud the microphone was lately, oldest first: at most [`LEVELS`] of them.
+    pub fn levels(&self) -> &VecDeque<f32> {
+        &self.levels
     }
 
     pub fn voice(&self) -> Voice {
@@ -514,6 +526,24 @@ impl Panel {
                     self.voice = Voice::Listening;
                 }
                 self.error = message;
+            }
+            Progress::Level(levels) => {
+                if self.voice != Voice::Off {
+                    self.levels.extend(levels);
+                    let over = self.levels.len().saturating_sub(LEVELS);
+                    self.levels.drain(..over);
+                }
+            }
+            Progress::NoSound => {
+                if self.voice != Voice::Off {
+                    self.voice = Voice::Off;
+                    self.error = if self.mac {
+                        "No sound is coming from the microphone. Please check System Settings › Privacy & Security › Microphone."
+                    } else {
+                        "No sound is coming from the microphone. Please check Settings › Privacy & security › Microphone."
+                    }
+                    .to_owned();
+                }
             }
             Progress::Fetching(percent) => {
                 if let Some(Offer::Fetching(_)) = self.offer {
@@ -734,6 +764,7 @@ impl Panel {
             return;
         }
         self.voice = Voice::Listening;
+        self.levels.clear();
         self.error.clear();
         self.offer = None;
         self.desktop.listen();

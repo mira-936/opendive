@@ -53,16 +53,17 @@ pub struct Metrics {
 impl Metrics {
     pub const fn of(platform: Platform) -> Self {
         match platform {
-            // AppKit's regular size: 24 points tall, 13-point text (macOS 26).
+            // AppKit's large size: 28 points tall (macOS 26), with text a point over the regular 13, as
+            // a panel read at a glance wants.
             Platform::Mac => Self {
-                control: 24.,
-                field: 24.,
-                radius: 6.,
+                control: 28.,
+                field: 28.,
+                radius: 7.,
                 group_radius: 10.,
-                pad: 11.,
-                body: 13.,
-                small: 11.,
-                title: 15.,
+                pad: 13.,
+                body: 14.,
+                small: 12.,
+                title: 17.,
                 hover: false,
                 ring: 3.,
             },

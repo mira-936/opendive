@@ -3,11 +3,12 @@
 //! `app/src/components` did.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use gpui_kit::base::TestSupportExt;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -19,11 +20,11 @@ use opendive_window::menu::{self, Place};
 
 use crate::desktop::{Message, Mode, Shot, Spot};
 use crate::model_settings::{CUSTOM, PROVIDERS, Said};
-use crate::panel::{Answer, Entry, Offer, Page, Panel, Voice, is_spoken};
+use crate::panel::{Answer, Entry, LEVELS, Offer, Page, Panel, Voice, is_spoken};
 use crate::preview::{Area as PictureArea, frame_point};
 use crate::steps::{step_place, step_title};
 use crate::ui::controls::{
-    self, Area, Kind, Listener, back_button, group, link, pop_up_button, push_button, quiet_button, rule, segmented,
+    self, Area, Kind, Listener, back_button, group, link, marked_button, pop_up_button, push_button, quiet_button, rule, segmented,
 };
 use crate::ui::keys::{Held, let_go, modifier, press_of};
 use crate::ui::menus::{Minimize, Zoom};
@@ -212,7 +213,13 @@ impl PanelView {
         cx.notify();
     }
 
-    fn act(&mut self, window: &mut Window, cx: &mut Context<Self>, act: impl FnOnce(&mut Panel)) {
+    /// The panel this draws.
+    pub fn panel(&self) -> &Panel {
+        &self.panel
+    }
+
+    /// Does `act` to the panel, then brings the drawing in step, as a press does.
+    pub fn act(&mut self, window: &mut Window, cx: &mut Context<Self>, act: impl FnOnce(&mut Panel)) {
         act(&mut self.panel);
         self.after(window, cx);
     }
@@ -336,14 +343,21 @@ impl PanelView {
             .px(px(8.))
             .pt(px(4.));
         if let Some(newer) = self.panel.newer() {
-            bar = bar.child(link("newer", newer, s, self.handle("newer", cx).as_ref()).on_click(self.on(cx, Panel::get_update)));
+            bar = bar.child(
+                link("newer", newer, s, self.handle("newer", cx).as_ref())
+                    .on_click(self.on(cx, Panel::get_update))
+                    .test_support(),
+            );
         }
         let settings = quiet_button("settings", "Settings", s, self.handle("settings", cx).as_ref()).text_size(px(s.m.body));
-        bar.child(if self.panel.settings_locked() {
-            settings.opacity(0.4)
-        } else {
-            settings.on_click(self.on(cx, Panel::press_settings))
-        })
+        bar.child(
+            if self.panel.settings_locked() {
+                settings.opacity(0.4)
+            } else {
+                settings.on_click(self.on(cx, Panel::press_settings))
+            }
+            .test_support(),
+        )
     }
 
     /// The account page, from the app's menu.
@@ -442,13 +456,16 @@ impl PanelView {
                     .aria_label("Look Again")
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child("Look Again");
-                frame = frame.child(if looking {
-                    again.opacity(0.5)
-                } else {
-                    again
-                        .active(|style| style.bg(Hsla::black().opacity(0.75)))
-                        .on_click(self.on(cx, Panel::look))
-                });
+                frame = frame.child(
+                    if looking {
+                        again.opacity(0.5)
+                    } else {
+                        again
+                            .active(|style| style.bg(Hsla::black().opacity(0.75)))
+                            .on_click(self.on(cx, Panel::look))
+                    }
+                    .test_support(),
+                );
             }
             _ => {
                 let look = push_button(
@@ -465,7 +482,7 @@ impl PanelView {
                         .flex_col()
                         .items_center()
                         .gap(px(10.))
-                        .child(if looking { look } else { look.on_click(self.on(cx, Panel::look)) })
+                        .child(if looking { look } else { look.on_click(self.on(cx, Panel::look)) }.test_support())
                         .child(controls::note("Commands point at places on the picture.", c.secondary, s)),
                 );
             }
@@ -494,7 +511,7 @@ impl PanelView {
             Some(about) => info.child(about).child("Click the picture to aim"),
             None => info,
         };
-        div().flex_shrink_0().child(frame).child(info)
+        div().flex_shrink_0().child(frame.test_support()).child(info)
     }
 
     fn step_list(&self) -> impl IntoElement {
@@ -598,14 +615,25 @@ impl PanelView {
         let c = s.c;
         let panel = &self.panel;
         // The microphone: pressed once to say things instead of writing them, and again to stop.
-        let talk = match panel.voice() {
-            Voice::Off => push_button("talk", "Talk", Kind::Plain, true, s, self.handle("talk", cx).as_ref()),
-            Voice::Listening => push_button("talk", "Listening", Kind::Live, true, s, self.handle("talk", cx).as_ref()),
-            Voice::Writing => push_button("talk", "Writing…", Kind::Live, true, s, self.handle("talk", cx).as_ref()),
-        }
+        let (words, mark, kind) = match panel.voice() {
+            Voice::Off => ("Talk", Symbol::Microphone, Kind::Plain),
+            Voice::Listening => ("Listening", Symbol::MicrophoneOn, Kind::Live),
+            Voice::Writing => ("Writing…", Symbol::MicrophoneOn, Kind::Live),
+        };
+        let talk = marked_button(
+            "talk",
+            words,
+            mark,
+            kind,
+            true,
+            s,
+            self.handle("talk", cx).as_ref(),
+            &self.symbols,
+            window,
+        )
         .aria_keyshortcuts("Control+Space")
         .on_click(self.on(cx, Panel::press_talk));
-        let mode_width = if s.platform == Platform::Mac { 128. } else { 168. };
+        let mode_width = if s.platform == Platform::Mac { 150. } else { 168. };
         let modes = [(Mode::DryRun, "Dry-run"), (Mode::Drive, "Drive")];
         let focus = (0..modes.len()).map(|index| self.handle(format!("mode-{index}"), cx)).collect();
         let change = modes
@@ -650,13 +678,18 @@ impl PanelView {
             });
         }
         let can_send = panel.can_send();
-        let send = push_button(
+        // While a goal runs, what is written goes to it as more to go on.
+        let mark = if panel.stop_button().is_some() { Symbol::Say } else { Symbol::Run };
+        let send = marked_button(
             "send",
             panel.send_label(),
+            mark,
             Kind::Default,
             can_send,
             s,
             self.handle("send", cx).as_ref(),
+            &self.symbols,
+            window,
         )
         .aria_keyshortcuts("Enter");
         buttons = buttons.child(if can_send {
@@ -679,14 +712,23 @@ impl PanelView {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(controls::text_field(&self.command, "Command", focused, s).h(px(s.m.field + 6.)))
+            .child(controls::text_field(&self.command, "Command", focused, s).h(px(s.m.field + 10.)))
             .child(buttons)
             .child(
                 div()
-                    .id("note")
-                    .role(Role::Status)
-                    .aria_label(note.clone())
-                    .child(controls::note(note, note_color, s)),
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .when(panel.voice() != Voice::Off, |row| row.child(waveform(panel.levels(), s)))
+                    .child(
+                        div()
+                            .id("note")
+                            .flex_1()
+                            .min_w_0()
+                            .role(Role::Status)
+                            .aria_label(note.clone())
+                            .child(controls::note(note, note_color, s)),
+                    ),
             )
     }
 
@@ -1213,4 +1255,15 @@ fn aim_mark(aim: Spot, s: Style) -> impl IntoElement {
                 |mark, delta| mark.opacity(delta),
             ),
     )
+}
+
+/// What the microphone hears, as bars that move from right to left: the newest is at the right.
+fn waveform(levels: &VecDeque<f32>, s: Style) -> impl IntoElement {
+    let quiet = LEVELS.saturating_sub(levels.len());
+    let bars = std::iter::repeat_n(0., quiet).chain(levels.iter().copied());
+    let mut row = div().id("waveform").flex_shrink_0().flex().items_center().gap(px(1.)).h(px(20.));
+    for level in bars {
+        row = row.child(div().w(px(2.)).h(px(2. + level * 18.)).rounded(px(1.)).bg(s.c.accent));
+    }
+    row
 }

@@ -93,6 +93,12 @@ pub enum Progress {
     Heard(String),
     /// What was said could not be written down, with why.
     Unheard(String),
+    /// How loud the open microphone was, from 0 to 1, for each twentieth of a second since it was
+    /// last told.
+    Level(Vec<f32>),
+    /// The open microphone gave no sound at all, so it was closed. The system keeps it from the
+    /// app, or it is muted.
+    NoSound,
     /// How much of the voice file has come, from 0 to 100.
     Fetching(usize),
 }

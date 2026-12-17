@@ -98,3 +98,49 @@ pub fn ns_string(text: &str) -> Option<NsString> {
     };
     NonNull::new(string).map(NsString)
 }
+
+#[repr(C)]
+struct DispatchQueue {
+    _private: [u8; 0],
+}
+
+unsafe extern "C" {
+    /// The main queue, which runs on the main thread from its loop.
+    static _dispatch_main_q: DispatchQueue;
+    fn dispatch_sync_f(queue: *const DispatchQueue, context: *mut std::ffi::c_void, work: extern "C" fn(*mut std::ffi::c_void));
+}
+
+/// See [`crate::on_main`].
+pub fn on_main<R: Send, F: FnOnce() -> R + Send>(work: F) -> R {
+    if is_main_thread() {
+        return work();
+    }
+    /// The work, and then what it gave.
+    struct Job<F, R> {
+        work: Option<F>,
+        gave: Option<R>,
+    }
+    extern "C" fn run<F: FnOnce() -> R, R>(context: *mut std::ffi::c_void) {
+        // SAFETY: `context` is the `Job` below, which outlives the wait for this call.
+        let job = unsafe { &mut *context.cast::<Job<F, R>>() };
+        if let Some(work) = job.work.take() {
+            // A panic must not cross into libdispatch: it is kept as nothing given, and raised again
+            // on the thread that asked.
+            job.gave = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).ok();
+        }
+    }
+    let mut job = Job {
+        work: Some(work),
+        gave: None,
+    };
+    // SAFETY: the main queue is a static of libdispatch, and `dispatch_sync_f` returns only after
+    // `run` has run, so `job` is alive for all of it. This thread is not the main thread, so the
+    // wait cannot be on itself.
+    unsafe {
+        dispatch_sync_f(&raw const _dispatch_main_q, (&raw mut job).cast(), run::<F, R>);
+    }
+    match job.gave {
+        Some(gave) => gave,
+        None => panic!("work on the main thread panicked"),
+    }
+}

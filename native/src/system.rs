@@ -19,11 +19,12 @@ use opendive_core::{
     Stop, Written,
 };
 use opendive_model::{ChatModel, CodexModel, Config, OllamaModel, Provider, Settings, SpeechModel, Spent, codex, ollama, update};
-use opendive_platform::{Listening, SystemControls, SystemInput, SystemLauncher, SystemScreen};
+use opendive_platform::{Listening, SystemControls, SystemLauncher, SystemScreen};
 use opendive_whisper::{Whisper, download};
 
 use crate::desktop::{Change, Desktop, Message, Progress, Saved, Shot, Summon};
 use crate::hotkeys::{Keys, Pressed};
+use crate::input::MainInput;
 use crate::log;
 
 /// What the app is known as to the system. It is also where the Tauri app kept its files, so the
@@ -36,14 +37,23 @@ const PREVIEW_QUALITY: u8 = 72;
 /// How often what the open microphone heard is looked through for something said.
 const HEARD_EVERY: Duration = Duration::from_millis(100);
 
+/// A microphone that gave nothing but zeros for this long is not heard at all: no room is that quiet.
+const NO_SOUND_FOR: Duration = Duration::from_millis(1500);
+
 /// What the model is called in the panel when it is the usual one of a ChatGPT subscription,
 /// which only Codex can name.
 const CHATGPT: &str = "ChatGPT";
 
+/// What the panel is told when opendive's own work broke, as a crash does. The crash is in the log.
+const BROKE: &str = "opendive itself failed at this. The log says where.";
+
+/// The same, for a goal: as the Tauri app said it.
+const GOAL_BROKE: &str = "opendive itself failed, so this goal was left. The log says where.";
+
 /// What writes down something that was said, or says why it could not.
 type Writer = Box<dyn FnMut(&Sound) -> Result<String, String> + Send>;
 
-type Computer = Session<SystemScreen, SystemInput>;
+type Computer = Session<SystemScreen, MainInput>;
 
 /// What the windows are told, from whichever thread has something to tell.
 #[derive(Debug, Clone, PartialEq)]
@@ -182,7 +192,7 @@ impl SystemDesktop {
     /// The app starts in drive. Dry-run is there to be picked. The keys are taken here, so this is
     /// made on the thread that draws the windows.
     pub fn new(folders: Folders, signals: Signals) -> Self {
-        let executor = Executor::new(SystemInput)
+        let executor = Executor::new(MainInput)
             .with_controls(SystemControls::default())
             .with_launcher(SystemLauncher);
         let mut session = Session::new(SystemScreen, executor);
@@ -226,9 +236,24 @@ impl SystemDesktop {
     }
 
     /// Runs `work` on a thread of its own, with the desk.
-    fn on_a_thread(&self, work: impl FnOnce(&Desk) + Send + 'static) {
+    /// Does `work` on a thread of its own and gives the panel what it answers. Work that breaks
+    /// answers too, with `broke`, so the panel is never left waiting for an answer that will not come.
+    /// The crash itself is in the log, written by its hook.
+    fn on_a_thread(&self, work: impl FnOnce(&Desk) -> Message + Send + 'static, broke: impl FnOnce(String) -> Message + Send + 'static) {
         let desk = self.desk.clone();
-        thread::spawn(move || work(&desk));
+        thread::spawn(move || {
+            let answer = catch_unwind(AssertUnwindSafe(|| work(&desk))).unwrap_or_else(|_| broke(BROKE.to_owned()));
+            desk.signals.answer(answer);
+        });
+    }
+
+    /// As [`Self::on_a_thread`], for a goal, which says it broke in its own words.
+    fn goal_on_a_thread(&self, work: impl FnOnce(&Desk) -> Message + Send + 'static) {
+        let desk = self.desk.clone();
+        thread::spawn(move || {
+            let answer = catch_unwind(AssertUnwindSafe(|| work(&desk))).unwrap_or_else(|_| Message::Sent(Err(GOAL_BROKE.to_owned())));
+            desk.signals.answer(answer);
+        });
     }
 }
 
@@ -279,11 +304,11 @@ impl Desktop for SystemDesktop {
 
     /// Codex is started to be asked, which takes a moment.
     fn ask_codex(&self) {
-        self.on_a_thread(|desk| desk.signals.answer(Message::Codex(codex::state())));
+        self.on_a_thread(|_| Message::Codex(codex::state()), |_| Message::Codex(codex::State::Missing));
     }
 
     fn ask_ollama(&self) {
-        self.on_a_thread(|desk| desk.signals.answer(Message::Ollama(ollama::state())));
+        self.on_a_thread(|_| Message::Ollama(ollama::state()), |_| Message::Ollama(ollama::State::Missing));
     }
 
     fn shortcut(&self) -> Result<Summon, String> {
@@ -300,7 +325,10 @@ impl Desktop for SystemDesktop {
 
     /// It is only said: nothing is downloaded.
     fn ask_update(&self) {
-        self.on_a_thread(|desk| desk.signals.answer(Message::Newer(update::newer_than(env!("CARGO_PKG_VERSION")))));
+        self.on_a_thread(
+            |_| Message::Newer(update::newer_than(env!("CARGO_PKG_VERSION"))),
+            |_| Message::Newer(None),
+        );
     }
 
     fn get_update(&self) -> Result<(), String> {
@@ -308,7 +336,7 @@ impl Desktop for SystemDesktop {
     }
 
     fn look(&self) {
-        self.on_a_thread(|desk| desk.signals.answer(Message::Looked(desk.look())));
+        self.on_a_thread(|desk| Message::Looked(desk.look()), |broke| Message::Looked(Err(broke)));
     }
 
     fn send(&self, line: &str) {
@@ -316,7 +344,7 @@ impl Desktop for SystemDesktop {
         // lend, and only to this thread.
         let esc = self.keys.hold_esc();
         let line = line.to_owned();
-        self.on_a_thread(move |desk| desk.signals.answer(Message::Sent(desk.send(&line, esc))));
+        self.goal_on_a_thread(move |desk| Message::Sent(desk.send(&line, esc)));
     }
 
     /// False when no goal is worked on, as when it ended in that moment: the words went nowhere.
@@ -338,10 +366,10 @@ impl Desktop for SystemDesktop {
     /// computer.
     fn listen(&self) {
         let languages = self.languages.clone();
-        self.on_a_thread(move |desk| {
-            let listened = desk.listen(&languages);
-            desk.signals.answer(Message::Listened(listened));
-        });
+        self.on_a_thread(
+            move |desk| Message::Listened(desk.listen(&languages)),
+            |broke| Message::Listened(Err(broke)),
+        );
     }
 
     fn get_voice(&self) {
@@ -349,7 +377,10 @@ impl Desktop for SystemDesktop {
         if let Some(old) = locked(&self.desk.fetching).replace(cancelled.clone()) {
             old.store(true, Ordering::Relaxed);
         }
-        self.on_a_thread(move |desk| desk.signals.answer(Message::Voice(desk.get_voice(&cancelled))));
+        self.on_a_thread(
+            move |desk| Message::Voice(desk.get_voice(&cancelled)),
+            |broke| Message::Voice(Err(broke)),
+        );
     }
 
     /// Nothing of what came is kept.
@@ -502,8 +533,7 @@ impl Desk {
             }
         };
         // Without this the panel would never hear how a run ended that broke.
-        let ending = catch_unwind(AssertUnwindSafe(|| agent.run(&mut session, line, on)))
-            .map_err(|_| "opendive itself failed, so this goal was left. The log says where.".to_owned())?;
+        let ending = catch_unwind(AssertUnwindSafe(|| agent.run(&mut session, line, on))).map_err(|_| GOAL_BROKE.to_owned())?;
         log::write(&log::ending(&ending));
         ending.map(Some).map_err(|error| error.to_string())
     }
@@ -529,9 +559,19 @@ impl Desk {
         // The microphone is read by a thread of its own, and closed when that thread ends.
         thread::spawn(move || {
             let mut phrases = Phrases::default();
+            let started = Instant::now();
+            let mut sounded = false;
             while open.load(Ordering::Relaxed) {
                 thread::sleep(HEARD_EVERY);
-                for phrase in phrases.hear(&listening.take()) {
+                let sound = listening.take();
+                sounded |= sound.samples().iter().any(|&sample| sample != 0);
+                if !sounded && started.elapsed() >= NO_SOUND_FOR {
+                    log::write("the microphone gave no sound");
+                    signals.tell(Progress::NoSound);
+                    break;
+                }
+                signals.tell(Progress::Level(levels(&sound)));
+                for phrase in phrases.hear(&sound) {
                     signals.tell(Progress::Writing);
                     match write(&phrase) {
                         Ok(words) => signals.tell(Progress::Heard(words)),
@@ -676,4 +716,19 @@ pub fn start_log(folders: &Folders) {
         &folders.logs(),
         &format!("opendive {} on {}", env!("CARGO_PKG_VERSION"), opendive_platform::system()),
     );
+}
+
+/// How loud each twentieth of a second of `sound` was, from 0 to 1, as the ear hears it: from about
+/// a whisper across the room to a voice close by.
+fn levels(sound: &Sound) -> Vec<f32> {
+    let piece = (sound.rate() as usize / 20).max(1);
+    sound
+        .samples()
+        .chunks(piece)
+        .map(|piece| {
+            let power = piece.iter().map(|&sample| (f32::from(sample) / 32768.).powi(2)).sum::<f32>() / piece.len() as f32;
+            let decibels = 10. * power.max(1e-10).log10();
+            ((decibels + 55.) / 45.).clamp(0., 1.)
+        })
+        .collect()
 }

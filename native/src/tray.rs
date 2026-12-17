@@ -35,6 +35,8 @@ impl TrayMenu {
                     .with_menu(Box::new(menu))
                     .with_menu_on_left_click(false)
                     .with_icon(icon)
+                    // macOS colours it as the menu bar's other icons are, light or dark.
+                    .with_icon_as_template(cfg!(target_os = "macos"))
                     .build()
                     .map_err(|error| error.to_string())
             });
@@ -82,9 +84,15 @@ impl TrayMenu {
     }
 }
 
-/// The app's own icon, drawn twice as finely for screens that show it so.
+/// The app's own icon, drawn twice as finely for screens that show it so. On macOS it is a template:
+/// one colour, which the menu bar fills in. Windows shows the app's icon in colour.
 fn icon() -> Option<Icon> {
-    let picture = image::load_from_memory(include_bytes!("../icons/tray@2x.png")).ok()?.into_rgba8();
+    let bytes: &[u8] = if cfg!(target_os = "macos") {
+        include_bytes!("../icons/tray-template@2x.png")
+    } else {
+        include_bytes!("../icons/tray@2x.png")
+    };
+    let picture = image::load_from_memory(bytes).ok()?.into_rgba8();
     let (width, height) = picture.dimensions();
     Icon::from_rgba(picture.into_raw(), width, height).ok()
 }

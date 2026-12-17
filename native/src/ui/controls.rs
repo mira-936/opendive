@@ -81,22 +81,59 @@ pub fn push_button(
     s: Style,
     focus: Option<&FocusHandle>,
 ) -> Stateful<Div> {
-    let label: SharedString = label.into();
+    button(id.into(), label.into(), None, kind, enabled, s, focus)
+}
+
+/// A push button with the system's mark before its words, as Run and Talk have.
+#[allow(clippy::too_many_arguments)]
+pub fn marked_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    mark: Symbol,
+    kind: Kind,
+    enabled: bool,
+    s: Style,
+    focus: Option<&FocusHandle>,
+    symbols: &Symbols,
+    window: &Window,
+) -> Stateful<Div> {
+    button(id.into(), label.into(), Some((mark, symbols, window)), kind, enabled, s, focus)
+}
+
+fn button(
+    id: ElementId,
+    label: SharedString,
+    mark: Option<(Symbol, &Symbols, &Window)>,
+    kind: Kind,
+    enabled: bool,
+    s: Style,
+    focus: Option<&FocusHandle>,
+) -> Stateful<Div> {
     let c = s.c;
-    let button = plate(id.into(), s)
-        .px(px(s.m.pad))
-        .justify_center()
-        .role(Role::Button)
-        .aria_label(label.clone())
-        .child(label);
-    if !enabled {
-        return button.bg(c.control.opacity(0.5)).text_color(c.tertiary);
-    }
     let (fill, hover, pressed, text) = match kind {
         Kind::Plain => (c.control, c.control_hover, c.control_pressed, c.label),
         Kind::Default => (c.accent, c.accent_hover, c.accent_pressed, c.on_accent),
         Kind::Live => (c.danger, c.danger.opacity(0.9), c.danger.opacity(0.8), Hsla::white()),
     };
+    let ink = if enabled { text } else { c.tertiary };
+    // A mark is the size of the words beside it on macOS, and 16 pixels on Windows, as Fluent's are.
+    let (size, gap) = match s.platform {
+        Platform::Mac => (s.m.body - 1., 4.),
+        Platform::Windows => (16., 8.),
+    };
+    let button = plate(id, s)
+        .px(px(s.m.pad))
+        .justify_center()
+        .gap(px(gap))
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .when_some(mark, |button, (mark, symbols, window)| {
+            button.child(symbols.draw(mark, size, 0., ink, window))
+        })
+        .child(label);
+    if !enabled {
+        return button.bg(c.control.opacity(0.5)).text_color(ink);
+    }
     let button = button
         .bg(fill)
         .text_color(text)
@@ -345,7 +382,7 @@ pub fn back_button(s: Style, focus: Option<&FocusHandle>, symbols: &Symbols, win
             .bg(c.control)
             .when(c.contrast, |button| button.border_1().border_color(c.control_edge))
             .active(move |style| style.bg(c.control_pressed))
-            .child(symbols.draw(Symbol::Back, 13., 0.3, c.label, window)),
+            .child(symbols.draw(Symbol::Back, s.m.body, 0.3, c.label, window)),
         // WinUI's back button: no plate until the pointer is over it.
         Platform::Windows => button
             .w(px(40.))

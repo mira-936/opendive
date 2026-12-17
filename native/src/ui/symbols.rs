@@ -19,6 +19,14 @@ pub enum Symbol {
     Forward,
     /// A pop-up button's mark.
     PopUp,
+    /// Run what is written.
+    Run,
+    /// Say something to a goal while it runs.
+    Say,
+    /// The microphone, off.
+    Microphone,
+    /// The microphone, on.
+    MicrophoneOn,
 }
 
 impl Symbol {
@@ -28,6 +36,10 @@ impl Symbol {
             Self::Back => "chevron.backward",
             Self::Forward => "chevron.forward",
             Self::PopUp => "chevron.up.chevron.down",
+            Self::Run => "play.fill",
+            Self::Say => "arrow.up",
+            Self::Microphone => "mic",
+            Self::MicrophoneOn => "mic.fill",
         }
     }
 
@@ -37,6 +49,9 @@ impl Symbol {
             Self::Back => '\u{E72B}',
             Self::Forward => '\u{E76C}',
             Self::PopUp => '\u{E70D}',
+            Self::Run => '\u{E768}',
+            Self::Say => '\u{E724}',
+            Self::Microphone | Self::MicrophoneOn => '\u{E720}',
         }
     }
 
@@ -46,6 +61,9 @@ impl Symbol {
             Self::Back => "‹",
             Self::Forward => "›",
             Self::PopUp => "⌄",
+            Self::Run => "▶",
+            Self::Say => "↑",
+            Self::Microphone | Self::MicrophoneOn => "",
         }
     }
 }
