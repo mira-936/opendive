@@ -1,0 +1,45 @@
+name: Installers
+
+# A change to how the installers are built is tried here, so that a release is not the first time it
+# runs. Nothing is kept: a release builds them again and puts them in the bucket.
+on:
+  pull_request:
+    paths:
+      - native/installer/**
+      - .github/workflows/installers.yml
+      - .github/workflows/release.yml
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: macos-latest
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        run: |
+          cargo build --locked --release -p opendive-native
+          ./native/installer/windows.ps1
+      - name: macOS disk image
+        if: runner.os == 'macOS'
+        run: ./native/installer/macos.sh
+      - run: ls -l target/release/installer
+        shell: bash
