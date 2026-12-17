@@ -1,4 +1,4 @@
-use opendive_core::{Ask, Display, Frame, Model, ModelError, Point, Size, Turn};
+use opendive_core::{Ask, Display, Frame, Model, ModelError, Point, Scale, Size, Turn};
 use opendive_model::fakes::FakeTransport;
 use opendive_model::{ChatModel, Config, HttpTransport, Transport};
 
@@ -188,4 +188,33 @@ fn a_server_that_is_not_running_is_named_by_its_address() {
     let reason = HttpTransport::default().get(&format!("{server}/v1/models")).unwrap_err();
 
     assert_eq!(reason, format!("nothing is running at {server}."));
+}
+
+#[test]
+fn gemini_is_asked_for_places_from_0_to_1000_whoever_serves_it() {
+    let asked = |name: &str| {
+        let transport = FakeTransport::answering(200, REPLY);
+        let mut config = config();
+        config.model = name.to_owned();
+        let mut model = ChatModel::new(config, transport.clone());
+        let ask = Ask {
+            goal: "open the settings",
+            picture: &picture(),
+            controls: "",
+            past: &[],
+        };
+        model.next(&ask).unwrap();
+        let told = transport.posted()[0].body["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("0 to 1000");
+        (model.scale(), told)
+    };
+
+    for name in ["google/gemini-3.6-flash", "gemini-4-hydrogen", "models/Gemini-4-Carbon"] {
+        assert_eq!(asked(name), (Scale::Thousandths, true), "{name}");
+    }
+    for name in ["openai/gpt-6.2-sol", "anthropic/claude-opus-5.5"] {
+        assert_eq!(asked(name), (Scale::Pixels, false), "{name}");
+    }
 }

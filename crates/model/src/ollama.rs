@@ -4,7 +4,7 @@
 //! model be told not to think first, and be given room for everything it is sent.
 
 use opendive_core::prompt::{instructions, question};
-use opendive_core::{Ask, Model, ModelError};
+use opendive_core::{Ask, Model, ModelError, Scale};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -124,7 +124,7 @@ impl<T: Transport> Model for OllamaModel<T> {
             "think": false,
             "options": { "num_ctx": ROOM, "num_predict": LONGEST },
             "messages": [
-                { "role": "system", "content": instructions(ask.picture.size()) },
+                { "role": "system", "content": instructions(ask.picture.size(), Scale::Pixels) },
                 { "role": "user", "content": question(ask.goal, ask.controls, ask.past), "images": [picture(ask.picture)?] },
             ],
         });

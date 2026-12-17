@@ -18,7 +18,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use opendive_core::prompt::{instructions, question};
-use opendive_core::{Ask, Model, ModelError, Stop};
+use opendive_core::{Ask, Model, ModelError, Scale, Stop};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
@@ -299,7 +299,7 @@ impl<W: Wire> Client<W> {
             json!({
                 "model": model,
                 "modelProvider": "openai",
-                "baseInstructions": instructions(ask.picture.size()),
+                "baseInstructions": instructions(ask.picture.size(), Scale::Pixels),
                 "ephemeral": true,
                 // Codex has no computer to act on, could only read if it had, and nobody to ask for more.
                 "environments": [],

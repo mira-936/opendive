@@ -130,7 +130,7 @@ in the settings.
 ## Commands
 
 The model answers with these, and you can write them too. A place is a pixel of the picture of the screen, which is at
-most 1280 wide.
+most 1280 wide. Gemini points from 0 to 1000 instead, across and down, so it is asked for that.
 
 ```
 move X Y            click X Y [left|right|middle] [xN]     double X Y

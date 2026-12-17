@@ -6,7 +6,7 @@ use crate::error::Error;
 use crate::executor::{Executor, Mode, Step};
 use crate::frame::Frame;
 use crate::gate::Danger;
-use crate::geometry::{FrameMap, Point};
+use crate::geometry::{FrameMap, Point, Scale};
 
 /// The widest picture of the screen that is looked at. Commands point at its pixels.
 pub const FRAME_WIDTH: u32 = 1280;
@@ -16,6 +16,7 @@ pub struct Session<S, I> {
     executor: Executor<I>,
     /// The last frame looked at: the one a command's places are on.
     map: Option<FrameMap>,
+    scale: Scale,
 }
 
 impl<S: Screen, I: Input> Session<S, I> {
@@ -24,7 +25,21 @@ impl<S: Screen, I: Input> Session<S, I> {
             screen,
             executor,
             map: None,
+            scale: Scale::default(),
         }
+    }
+
+    /// What the places of the commands that follow count. Pixels, until this says otherwise.
+    pub fn set_scale(&mut self, scale: Scale) {
+        self.scale = scale;
+    }
+
+    /// The last frame, divided into places on the scale in use.
+    fn places(&self) -> Option<FrameMap> {
+        self.map.map(|map| FrameMap {
+            frame: self.scale.places(map.frame),
+            ..map
+        })
     }
 
     pub fn mode(&self) -> Mode {
@@ -56,8 +71,8 @@ impl<S: Screen, I: Input> Session<S, I> {
     /// The controls of the window in front, one a line, with their places on the last picture.
     /// Commands that follow can name them by number. Empty when they cannot be read.
     pub fn list_controls(&mut self) -> String {
-        match &self.map {
-            Some(map) => self.executor.list_controls(map),
+        match self.places() {
+            Some(map) => self.executor.list_controls(&map),
             None => String::new(),
         }
     }
@@ -70,14 +85,14 @@ impl<S: Screen, I: Input> Session<S, I> {
     /// Where a command line would act, without acting.
     pub fn plan(&self, line: &str) -> Result<Step, Error> {
         let command: Command = line.parse()?;
-        self.executor.plan(&command, self.map.as_ref())
+        self.executor.plan(&command, self.places().as_ref())
     }
 
     /// What is risky about a command line as things are now, or nothing when the person need not be
     /// asked. Never anything in dry-run, which touches nothing.
     pub fn weigh(&mut self, line: &str) -> Result<Option<Danger>, Error> {
         let command: Command = line.parse()?;
-        self.executor.weigh(&command, self.map.as_ref())
+        self.executor.weigh(&command, self.places().as_ref())
     }
 
     /// Gives the keyboard back to the window it was in before the person answered in opendive's. Whether
@@ -89,6 +104,6 @@ impl<S: Screen, I: Input> Session<S, I> {
     /// Carries a command line out, or in dry-run only says where it would act.
     pub fn act(&mut self, line: &str) -> Result<Step, Error> {
         let command: Command = line.parse()?;
-        self.executor.run(&command, self.map.as_ref())
+        self.executor.run(&command, self.places().as_ref())
     }
 }
