@@ -1,8 +1,6 @@
 # Build output
 /target/
 node_modules/
-/app/dist/
-/app/src-tauri/gen/
 /web/.next/
 /web/next-env.d.ts
 /web/data/
@@ -10,7 +8,9 @@ node_modules/
 
 # Local files
 .env
+.env.local
 .env.*.local
 /web/data/
 *.log
 .DS_Store
+*.local

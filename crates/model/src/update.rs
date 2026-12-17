@@ -9,8 +9,8 @@ use ureq::Agent;
 /// Where the website says which version is newest.
 const NEWEST: &str = "https://opendive.chat/version";
 
-/// Where the newest installer is: the account that paid for it.
-pub const ACCOUNT: &str = "https://opendive.chat/account";
+/// Where the newest installer is: the website, which has it on its first page.
+pub const DOWNLOADS: &str = "https://opendive.chat";
 
 /// The app has just opened: a site that does not answer is given up on soon.
 const TIMEOUT: Duration = Duration::from_secs(10);

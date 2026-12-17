@@ -1,0 +1,25 @@
+// The Windows app icon, for Explorer, the taskbar and Alt+Tab. Made by make.py.
+1 ICON "opendive.ico"
+
+// The app's name and version, which Windows shows in the taskbar, Task Manager and the file's Properties.
+// build.rs gives MAJOR, MINOR and PATCH from the crate's version.
+1 VERSIONINFO
+FILEVERSION MAJOR, MINOR, PATCH, 0
+PRODUCTVERSION MAJOR, MINOR, PATCH, 0
+FILEOS 0x40004
+FILETYPE 0x1
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040904B0"
+        {
+            VALUE "FileDescription", "opendive"
+            VALUE "ProductName", "opendive"
+            VALUE "OriginalFilename", "opendive.exe"
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x0409, 1200
+    }
+}

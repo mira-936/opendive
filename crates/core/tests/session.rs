@@ -169,7 +169,7 @@ fn planning_never_acts() {
     assert_eq!(input.sent(), []);
 }
 
-/// The app's window reads steps as JSON: `app/src/lib/desktop.ts` has the same shape.
+/// A step is written as JSON in this shape, which what reads it relies on.
 #[test]
 fn a_step_is_sent_to_the_window_in_this_shape() {
     let mut session = session(&FakeScreen::new(Size::new(1000, 500)), &FakeInput::new());

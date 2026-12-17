@@ -1,0 +1,27 @@
+//! The opendive desktop app, drawn with GPUI.
+//!
+//! Nothing is decided here. `opendive-core` decides what a command does and `opendive-platform`
+//! does it to the real computer. This crate shows it, in windows of its own.
+//!
+//! What the windows say and do is kept apart from the drawing: [`panel`], [`companion`] and the
+//! settings are plain state, told what happened one [`desktop::Message`] at a time, so tests read
+//! them with no window and no waiting. [`fakes`] stands in for the computer.
+
+pub mod companion;
+pub mod desktop;
+pub mod fakes;
+pub mod hotkeys;
+pub mod input;
+pub mod log;
+pub mod model_settings;
+pub mod models;
+pub mod panel;
+pub mod place;
+pub mod preview;
+pub mod shell;
+pub mod shortcut;
+pub mod spent;
+pub mod steps;
+pub mod system;
+pub mod tray;
+pub mod ui;
