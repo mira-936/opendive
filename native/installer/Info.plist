@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What macOS reads about the app. macos.sh writes the version in place of the word in capitals. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>opendive</string>
+	<key>CFBundleDisplayName</key>
+	<string>opendive</string>
+	<!-- The settings, the log and the permissions the person gave are kept under this name. -->
+	<key>CFBundleIdentifier</key>
+	<string>com.opendive.app</string>
+	<key>CFBundleExecutable</key>
+	<string>opendive</string>
+	<key>CFBundleIconFile</key>
+	<string>opendive</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>VERSION</string>
+	<key>CFBundleVersion</key>
+	<string>VERSION</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>10.15</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<!-- macOS shows this sentence when it asks whether opendive may use the microphone. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>opendive uses the microphone to transcribe what you say.</string>
+</dict>
+</plist>

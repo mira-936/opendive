@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Windows installer, for WiX 3. windows.ps1 builds it, and gives it the version and the program.
+
+  It installs for everyone on the computer, into Program Files, with a shortcut in the Start menu
+  and one on the desktop. The upgrade code and the component ids are those of the installers before
+  it, so a new version takes the place of an old one, whichever built it. Never change them.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="opendive" Manufacturer="opendive" Language="1033" Codepage="1252" Version="$(var.Version)"
+           UpgradeCode="{9C695D6B-5E4B-57DC-856F-7196F569FD58}">
+    <Package InstallerVersion="450" Compressed="yes" InstallScope="perMachine" Platform="x64" Description="opendive" Manufacturer="opendive" />
+    <!-- An older installer may be run over a newer one: whoever does it means it. -->
+    <MajorUpgrade AllowDowngrades="yes" Schedule="afterInstallFinalize" />
+    <Media Id="1" Cabinet="app.cab" EmbedCab="yes" />
+
+    <Icon Id="ProductIcon" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="ProductIcon" />
+    <Property Id="ARPNOREPAIR" Value="yes" Secure="yes" />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLDIR]" After="CostFinalize" />
+
+    <!-- The folder of the version before, so an update goes where the person put the first one. -->
+    <Property Id="INSTALLDIR">
+      <RegistrySearch Id="PrevInstallDirPerMachine" Root="HKLM" Key="Software\opendive\opendive" Name="InstallDir" Type="raw" Win64="yes" />
+    </Property>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="opendive">
+          <Component Id="Path" Guid="{BE0762CF-615C-5747-8958-09AADD645470}" Win64="yes">
+            <File Id="Path" Name="opendive.exe" Source="$(var.Program)" KeyPath="yes" Checksum="yes" />
+          </Component>
+          <Component Id="RegistryEntries" Guid="{D49368A2-F503-5FBD-8BC1-73F68C41C2B6}" Win64="yes">
+            <RegistryValue Root="HKMU" Key="Software\opendive\opendive" Name="InstallDir" Value="[INSTALLDIR]" Type="string" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+      <!-- The Start menu and the desktop of everyone, under names of the installer's own: under the
+           system's names the check takes them for one person's, and refuses a key for everyone. -->
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+      <Directory Id="EveryonesProgramMenu" Name="Programs">
+        <Component Id="ApplicationShortcut" Guid="{3347F326-2353-5A85-8F50-5D34AB90FEAA}" Win64="yes">
+          <RegistryValue Root="HKMU" Key="Software\opendive\opendive" Name="Start Menu Shortcut" Value="1" Type="integer" KeyPath="yes" />
+          <Shortcut Id="ApplicationStartMenuShortcut" Name="opendive" Target="[!Path]" Description="Runs opendive" Icon="ProductIcon" WorkingDirectory="INSTALLDIR">
+            <!-- The taskbar groups the app's windows under this name, and a pin keeps it. -->
+            <ShortcutProperty Key="System.AppUserModel.ID" Value="com.opendive.app" />
+          </Shortcut>
+        </Component>
+      </Directory>
+      <Directory Id="EveryonesDesktop" Name="Desktop">
+        <Component Id="ApplicationShortcutDesktop" Guid="{3AEFD5A1-953B-5338-A0D9-8E44D60268E7}" Win64="yes">
+          <RegistryValue Root="HKMU" Key="Software\opendive\opendive" Name="Desktop Shortcut" Value="1" Type="integer" KeyPath="yes" />
+          <Shortcut Id="ApplicationDesktopShortcut" Name="opendive" Target="[!Path]" Description="Runs opendive" Icon="ProductIcon" WorkingDirectory="INSTALLDIR" />
+        </Component>
+      </Directory>
+    </Directory>
+
+    <SetDirectory Id="EveryonesProgramMenu" Value="[ProgramMenuFolder]" />
+    <SetDirectory Id="EveryonesDesktop" Value="[DesktopFolder]" />
+
+    <Feature Id="MainProgram" Title="opendive" Level="1" Absent="disallow" AllowAdvertise="no" ConfigurableDirectory="INSTALLDIR">
+      <ComponentRef Id="Path" />
+      <ComponentRef Id="RegistryEntries" />
+      <ComponentRef Id="ApplicationShortcut" />
+      <ComponentRef Id="ApplicationShortcutDesktop" />
+    </Feature>
+
+    <!-- The pages: welcome, where to put it, and at the end a box to open it. There is no licence page. -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open opendive" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="LaunchApplication" FileKey="Path" ExeCommand="" Return="asyncNoWait" Impersonate="yes" />
+    <UI>
+      <UIRef Id="WixUI_InstallDir" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2">1</Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed</Publish>
+    </UI>
+  </Product>
+</Wix>

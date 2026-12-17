@@ -35,12 +35,11 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            installer: target/release/bundle/msi/*.msi
+            installer: target/release/installer/*.msi
           # One disk image that runs on both Apple and Intel chips.
           - os: macos-latest
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-            args: --target universal-apple-darwin
-            installer: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            installer: target/release/installer/*.dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -49,15 +48,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust-targets }}
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: app/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: pnpm --dir app install --frozen-lockfile
-      # This builds the frontend too.
-      - run: pnpm --dir app tauri build ${{ matrix.args }}
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        run: |
+          cargo build --locked --release -p opendive-native
+          ./native/installer/windows.ps1
+      # The script builds the app for both chips itself.
+      - name: macOS disk image
+        if: runner.os == 'macOS'
+        run: ./native/installer/macos.sh
       - run: aws s3 cp ${{ matrix.installer }} "s3://$STORAGE_BUCKET/" --endpoint-url "$S3_ENDPOINT_URL"
         shell: bash
         env:
