@@ -6423,7 +6423,7 @@ dependencies = [
 
 [[package]]
 name = "opendive-core"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "image",
  "serde",
@@ -6433,7 +6433,7 @@ dependencies = [
 
 [[package]]
 name = "opendive-model"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base64 0.22.1",
  "dotenvy",
@@ -6447,7 +6447,7 @@ dependencies = [
 
 [[package]]
 name = "opendive-native"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "anyhow",
  "dirs 7.0.0",
@@ -6471,7 +6471,7 @@ dependencies = [
 
 [[package]]
 name = "opendive-platform"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "cpal",
  "dirs 7.0.0",
@@ -6486,7 +6486,7 @@ dependencies = [
 
 [[package]]
 name = "opendive-whisper"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "candle-core",
  "candle-nn",
@@ -6500,7 +6500,7 @@ dependencies = [
 
 [[package]]
 name = "opendive-window"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "objc2 0.6.5",
  "raw-window-handle",
