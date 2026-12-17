@@ -1,5 +1,4 @@
-// Draws opendive's icons: a deep blue pointer diving tip first into a bright sky-blue pool, with the
-// rings of light it makes.
+// Draws opendive's icons: a deep blue pointer on a bright sky under glass, with light where it points.
 //
 //     swift native/icons/make.swift native/icons
 //
@@ -7,7 +6,7 @@
 // the menu bar's template image (tray-template.png, tray-template@2x.png) and the Windows tray icon
 // (tray.png, tray@2x.png). Each platform has its own: macOS's sits in a rounded square with a margin
 // round it, as Apple's grid has it; Windows's fills its square with gentler corners, as Fluent's do.
-// The smallest sizes keep one ring and no glow, so they stay sharp.
+// The smallest sizes keep the pointer alone, larger and plain, so they stay sharp.
 
 import AppKit
 import CoreGraphics
@@ -18,14 +17,13 @@ let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
 enum Kind { case mac, windows, template }
 
-/// The pointer, tip at the origin and pointing up and to the left, 20 units long.
+/// The pointer: an arrowhead with no tail, tip at the origin, pointing up and to the left, a unit
+/// across. Its back bows out a little.
 func pointer() -> CGPath {
     let path = CGMutablePath()
-    let points: [CGPoint] = [
-        CGPoint(x: 0, y: 0), CGPoint(x: 0, y: 17.2), CGPoint(x: 4.3, y: 13.3), CGPoint(x: 7.2, y: 19.6),
-        CGPoint(x: 10.1, y: 18.3), CGPoint(x: 7.3, y: 12.1), CGPoint(x: 12.9, y: 12.1),
-    ]
-    path.addLines(between: points)
+    path.move(to: .zero)
+    path.addLine(to: CGPoint(x: 1, y: 0.46))
+    path.addQuadCurve(to: CGPoint(x: 0.46, y: 1), control: CGPoint(x: 0.8, y: 0.8))
     path.closeSubpath()
     return path
 }
@@ -53,8 +51,6 @@ func draw(_ kind: Kind, _ size: Int) -> CGImage {
     let small = size <= 32
     let rich = kind != .template && !small
 
-    // Where the pointer goes in: the middle of the rings.
-    var splash = CGPoint(x: 545, y: 640)
     var body: CGPath?
     switch kind {
     case .mac:
@@ -67,131 +63,116 @@ func draw(_ kind: Kind, _ size: Int) -> CGImage {
         let plate = CGRect(x: inset, y: inset, width: 1024 - 2 * inset, height: 1024 - 2 * inset)
         body = CGPath(roundedRect: plate, cornerWidth: small ? 170 : 150, cornerHeight: small ? 170 : 150, transform: nil)
     case .template:
-        splash = CGPoint(x: 600, y: 700)
+        break
     }
     if let body {
         if kind == .mac {
             cx.saveGState()
-            cx.setShadow(offset: CGSize(width: 0, height: -12), blur: 30, color: color(0x0b2a6b, 0.35))
+            cx.setShadow(offset: CGSize(width: 0, height: -12), blur: 30, color: color(0x1b1a5c, 0.35))
             cx.addPath(body)
-            cx.setFillColor(color(0x5b9bf8))
+            cx.setFillColor(color(0x5b8cf8))
             cx.fillPath()
             cx.restoreGState()
         }
-        sky(cx, body, splash, rich)
+        sky(cx, body, rich)
     }
 
-    // The pointer, leaning as it dives: upside down and turned a little, so it is still a pointer,
-    // with its one straight edge, going in tip first. Its corners are rounded where there is room.
-    let scale: CGFloat = kind == .template ? 26 : (size <= 16 ? 29 : small ? 24 : 21)
-    var place = CGAffineTransform(translationX: splash.x, y: splash.y - (kind == .template ? 10 : 6))
-        .rotated(by: 165 * .pi / 180)
-        .scaledBy(x: scale, y: scale)
+    // The pointer, pointing up and to the left. Its corners are
+    // rounded; small, it is drawn larger and plain.
+    let across: CGFloat = kind == .template ? 660 : small ? 600 : 360
+    let tip = kind == .template ? CGPoint(x: 200, y: 180) : small ? CGPoint(x: 230, y: 220) : CGPoint(x: 375, y: 360)
+    var place = CGAffineTransform(translationX: tip.x, y: tip.y).rotated(by: 0).scaledBy(x: across, y: across)
     let sharp = pointer().copy(using: &place)!
-    let arrow = rich ? sharp.union(sharp.copy(strokingWithWidth: 26, lineCap: .round, lineJoin: .round, miterLimit: 10)) : sharp
+    let round: CGFloat = kind == .template || small ? 40 : 46
+    let arrow = sharp.union(sharp.copy(strokingWithWidth: round, lineCap: .round, lineJoin: .round, miterLimit: 10))
 
-    // The rings, flattened as water seen from a little above. A gap round the pointer keeps it apart
-    // from them, however small it is drawn.
-    let ink = kind == .template ? color(0x000000) : color(0xffffff)
-    let rings: [(CGFloat, CGFloat, CGFloat)] =
-        switch kind {
-        case .template: [(380, 1, 64)]
-        case _ where size <= 16: [(420, 1, 90)]
-        case _ where small: [(400, 1, 64)]
-        default: [(250, 0.95, 22), (440, 0.6, 16), (630, 0.3, 12)]
-        }
-    let gap: CGFloat = size <= 16 ? 90 : small || kind == .template ? 70 : 40
-    let around = arrow.union(arrow.copy(strokingWithWidth: gap, lineCap: .round, lineJoin: .round, miterLimit: 10))
-    cx.saveGState()
-    cx.addPath(CGPath(rect: CGRect(x: 0, y: 0, width: 1024, height: 1024), transform: nil).subtracting(around))
-    cx.clip()
     if rich {
-        cx.setShadow(offset: .zero, blur: 22, color: color(0xffffff, 0.9))
-    }
-    for (width, alpha, line) in rings {
-        let height = width * 0.3
-        cx.setStrokeColor(ink.copy(alpha: alpha)!)
-        cx.setLineWidth(line)
-        cx.strokeEllipse(in: CGRect(x: splash.x - width / 2, y: splash.y - height / 2, width: width, height: height))
-    }
-    cx.restoreGState()
-
-    cx.saveGState()
-    if rich {
-        // Deep blue, lit from above, with the glow of the water under it.
+        // Light where it points, as from a click.
         cx.saveGState()
-        cx.setShadow(offset: CGSize(width: 0, height: -18), blur: 60, color: color(0x1d3bd8, 0.6))
+        cx.addPath(body!)
+        cx.clip()
+        glow(cx, 0xffffff, 0.75, at: tip, radius: 190)
+        cx.setShadow(offset: .zero, blur: 16, color: color(0xffffff, 0.8))
+        cx.setStrokeColor(color(0xffffff, 0.55))
+        cx.setLineWidth(10)
+        cx.strokeEllipse(in: CGRect(x: tip.x - 120, y: tip.y - 120, width: 240, height: 240))
+        cx.restoreGState()
+
+        // Deep blue, lit from above, with a glow of violet under it.
+        let box = arrow.boundingBox
+        cx.saveGState()
+        cx.setShadow(offset: CGSize(width: 0, height: -26), blur: 70, color: color(0x3b2fd6, 0.65))
         cx.addPath(arrow)
-        cx.setFillColor(color(0x0d1a52))
+        cx.setFillColor(color(0x0b1450))
         cx.fillPath()
         cx.restoreGState()
+        cx.saveGState()
         cx.addPath(arrow)
         cx.clip()
-        let box = arrow.boundingBox
         cx.drawLinearGradient(
-            gradient([color(0x2a3f9c), color(0x101d5e), color(0x070f3a)], [0, 0.55, 1]),
+            gradient([color(0x2b3a8f), color(0x111a5c), color(0x080d3a)], [0, 0.5, 1]),
             start: CGPoint(x: box.minX, y: box.minY), end: CGPoint(x: box.maxX, y: box.maxY), options: [])
-        // A soft light on its upper edge.
-        let lit = CGPoint(x: box.minX + box.width * 0.3, y: box.minY + box.height * 0.2)
+        let lit = CGPoint(x: box.minX + box.width * 0.25, y: box.minY + box.height * 0.25)
         cx.drawRadialGradient(
-            gradient([color(0xffffff, 0.28), color(0xffffff, 0)], [0, 1]), startCenter: lit, startRadius: 0, endCenter: lit,
-            endRadius: box.width * 0.6, options: [])
+            gradient([color(0xffffff, 0.22), color(0xffffff, 0)], [0, 1]), startCenter: lit, startRadius: 0, endCenter: lit,
+            endRadius: box.width * 0.5, options: [])
+        cx.restoreGState()
+        glass(cx, body!)
     } else {
         cx.addPath(arrow)
-        cx.setFillColor(kind == .template ? ink : color(0x0d1a52))
+        cx.setFillColor(kind == .template ? color(0x000000) : color(0x0b1450))
         cx.fillPath()
-    }
-    cx.restoreGState()
-
-    if let body, rich {
-        glass(cx, body)
     }
     return cx.makeImage()!
 }
 
-/// A glow of `hex`, strongest at `at` and gone `radius` from it, flattened by `squash`.
-func glow(_ cx: CGContext, _ hex: UInt32, _ alpha: CGFloat, at: CGPoint, radius: CGFloat, squash: CGFloat = 1) {
-    cx.saveGState()
-    cx.translateBy(x: at.x, y: at.y)
-    cx.scaleBy(x: 1, y: squash)
+/// A glow of `hex`, strongest at `at` and gone `radius` from it.
+func glow(_ cx: CGContext, _ hex: UInt32, _ alpha: CGFloat, at: CGPoint, radius: CGFloat) {
     cx.drawRadialGradient(
-        gradient([color(hex, alpha), color(hex, 0)], [0, 1]), startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: radius,
+        gradient([color(hex, alpha), color(hex, 0)], [0, 1]), startCenter: at, startRadius: 0, endCenter: at, endRadius: radius,
         options: [])
-    cx.restoreGState()
 }
 
-/// The plate: a bright sky, blue at the top going to cyan, with light in its corners and a pool of
-/// light where the pointer goes in.
-func sky(_ cx: CGContext, _ body: CGPath, _ splash: CGPoint, _ rich: Bool) {
+/// The plate: blues running into cyan, with violet and a little rose low on the right, as a sky is
+/// near the sun.
+func sky(_ cx: CGContext, _ body: CGPath, _ rich: Bool) {
     cx.saveGState()
     cx.addPath(body)
     cx.clip()
     cx.drawLinearGradient(
-        gradient([color(0x4c86f5), color(0x5ea6f8), color(0x86d6fb)], [0, 0.5, 1]), start: CGPoint(x: 0, y: 60),
-        end: CGPoint(x: 0, y: 980), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-    glow(cx, 0x3d6ef2, 0.75, at: CGPoint(x: 330, y: 150), radius: 520)
-    glow(cx, 0x7ee6ff, 0.9, at: CGPoint(x: 120, y: 980), radius: 560)
-    glow(cx, 0xd8edff, 0.9, at: CGPoint(x: 980, y: 140), radius: 560)
-    glow(cx, 0xb5dcff, 0.7, at: CGPoint(x: 1000, y: 780), radius: 420)
+        gradient([color(0x3f6df5), color(0x58a4fa), color(0x7fd8fc)], [0, 0.55, 1]), start: CGPoint(x: 120, y: 80),
+        end: CGPoint(x: 760, y: 980), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    glow(cx, 0x3346e8, 0.8, at: CGPoint(x: 180, y: 160), radius: 480)
+    glow(cx, 0x6ee7ff, 0.9, at: CGPoint(x: 120, y: 960), radius: 520)
+    glow(cx, 0xd9f0ff, 0.85, at: CGPoint(x: 960, y: 150), radius: 460)
     if rich {
-        glow(cx, 0xffffff, 0.6, at: splash, radius: 360, squash: 0.42)
-        glow(cx, 0x4a5cff, 0.35, at: CGPoint(x: splash.x - 20, y: splash.y + 30), radius: 220, squash: 0.5)
+        glow(cx, 0xa78bfa, 0.75, at: CGPoint(x: 900, y: 860), radius: 420)
+        glow(cx, 0xf9a8d4, 0.55, at: CGPoint(x: 700, y: 1000), radius: 320)
     }
     cx.restoreGState()
 }
 
-/// The edge of the plate, as glass catches light: a bright rim, and a sheen across the top.
+/// Glass over the top of the plate, as a lens catches light: a bright curve that fades down, and a
+/// rim.
 func glass(_ cx: CGContext, _ body: CGPath) {
     cx.saveGState()
     cx.addPath(body)
     cx.clip()
     let box = body.boundingBox
+    // The curve of the glass: an ellipse wider than the plate, its lower edge a gentle arc.
+    let lens = CGPath(ellipseIn: CGRect(x: box.minX - box.width * 0.35, y: box.minY - box.height * 0.62, width: box.width * 1.7, height: box.height * 1.05), transform: nil)
+    cx.addPath(lens)
+    cx.clip()
     cx.drawLinearGradient(
-        gradient([color(0xffffff, 0.3), color(0xffffff, 0)], [0, 1]), start: CGPoint(x: 0, y: box.minY),
-        end: CGPoint(x: 0, y: box.minY + box.height * 0.45), options: [])
+        gradient([color(0xffffff, 0.4), color(0xffffff, 0.03)], [0, 1]), start: CGPoint(x: 0, y: box.minY),
+        end: CGPoint(x: 0, y: box.minY + box.height * 0.43), options: [])
+    cx.restoreGState()
+    cx.saveGState()
     cx.addPath(body)
-    cx.setLineWidth(10)
-    cx.setStrokeColor(color(0xffffff, 0.45))
+    cx.clip()
+    cx.addPath(body)
+    cx.setLineWidth(12)
+    cx.setStrokeColor(color(0xffffff, 0.5))
     cx.strokePath()
     cx.restoreGState()
 }
