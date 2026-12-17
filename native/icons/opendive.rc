@@ -1,4 +1,4 @@
-// The Windows app icon, for Explorer, the taskbar and Alt+Tab. Made by make.swift.
+// The Windows app icon, for Explorer, the taskbar and Alt+Tab. Made by make.py.
 1 ICON "opendive.ico"
 
 // The app's name and version, which Windows shows in the taskbar, Task Manager and the file's Properties.
