@@ -13,9 +13,9 @@ FILETYPE 0x1
     {
         BLOCK "040904B0"
         {
-            VALUE "FileDescription", "Opendive"
-            VALUE "ProductName", "Opendive"
-            VALUE "OriginalFilename", "opendive-native.exe"
+            VALUE "FileDescription", "opendive"
+            VALUE "ProductName", "opendive"
+            VALUE "OriginalFilename", "opendive.exe"
         }
     }
     BLOCK "VarFileInfo"

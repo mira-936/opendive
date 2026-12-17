@@ -1,7 +1,7 @@
-//! The opendive desktop app drawn with GPUI.
+//! The opendive desktop app, drawn with GPUI.
 //!
 //! Nothing is decided here. `opendive-core` decides what a command does and `opendive-platform`
-//! does it to the real computer. This crate shows it, in windows drawn without a webview.
+//! does it to the real computer. This crate shows it, in windows of its own.
 //!
 //! What the windows say and do is kept apart from the drawing: [`panel`], [`companion`] and the
 //! settings are plain state, told what happened one [`desktop::Message`] at a time, so tests read

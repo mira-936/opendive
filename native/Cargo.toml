@@ -1,6 +1,6 @@
 [package]
 name = "opendive-native"
-description = "The opendive desktop app drawn with GPUI: its windows, with no webview."
+description = "The opendive desktop app: its windows, drawn with GPUI."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,7 +14,7 @@ name = "opendive_native"
 path = "src/lib.rs"
 
 [[bin]]
-name = "opendive-native"
+name = "opendive"
 path = "src/main.rs"
 
 [dependencies]
@@ -26,7 +26,7 @@ futures = "0.3"
 # The shortcut that shows the panel, and Esc while a goal is worked on, heard from any program.
 global-hotkey = "0.8"
 image.workspace = true
-# Opens the account page in the browser, and the folder of the log.
+# Opens the website in the browser, and the folder of the log.
 open = "5"
 opendive-core.workspace = true
 opendive-model.workspace = true

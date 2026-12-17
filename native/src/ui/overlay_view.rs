@@ -1,6 +1,5 @@
 //! The overlay, drawn: the companion's pointer and its caption over the whole screen, and nothing
-//! else. Where it is and what it says are [`Companion`]'s; this only moves it there smoothly, as
-//! `app/src/styles/overlay.css` did.
+//! else. Where it is and what it says are [`Companion`]'s; this only moves it there smoothly.
 
 use std::time::{Duration, Instant};
 

@@ -4,7 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Design tokens: the same ones the app uses (app/src/styles/tokens.css), so the site and the
+  Design tokens: the same ones the app uses (native/src/ui/theme.rs), so the site and the
   app look like one thing. Change both together.
   - ground is the page; sheet is what sits on it; surface is a card; muted is a quiet panel.
   - primary is for filled backgrounds (white text on it); primary-text is for blue text,

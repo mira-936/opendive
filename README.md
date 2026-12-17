@@ -54,12 +54,10 @@ yet, so your computer warns you before it opens it.
 
 ## Run it
 
-To run it from source you need [Rust](https://rustup.rs), Node.js 22 and pnpm, and on Windows the Visual Studio C++
-build tools.
+To run it from source you need [Rust](https://rustup.rs), and on Windows the Visual Studio C++ build tools.
 
 ```sh
-pnpm --dir app install
-pnpm --dir app tauri dev
+cargo run -p opendive-native
 ```
 
 [Give it a model](#give-it-a-model), write what you want, such as `turn on Dark mode`, and press Enter. Good to know:
@@ -151,18 +149,14 @@ wait MS             ask "question"                          done "summary"
 
 ## Where things are
 
-![How the parts fit: the Tauri app and the native GPUI app both use crates/core, crates/platform, crates/model and crates/whisper; core holds what a command does and the loop on a goal, platform the real screen, mouse, keyboard and microphone, model the models over the network, and whisper speech written down on this computer](docs/architecture.svg)
-
 | Folder | What is in it |
 | --- | --- |
 | `crates/core` | What a command does, and the loop that works on a goal. No operating system and no network. |
 | `crates/platform` | The real screen, its controls, mouse, keyboard and microphone, and what starts apps. |
 | `crates/model` | The real models, asked over the network: one works on a goal, one writes speech down. |
 | `crates/whisper` | Speech written down on this computer, for whoever has no model over the network that does it. |
-| `app/src-tauri` | The windows, joined to the three crates. |
-| `app/src` | The interface. Its tests are in `app/tests`. |
-| `native` | The same app drawn with GPUI, with no webview: a port in progress. Its tests are in `native/tests`. |
-| `crates/window` | What the native app asks of its windows that GPUI does not do. The one crate where `unsafe` is allowed. |
+| `native` | The app: its windows, drawn with GPUI, joined to the crates. Its tests are in `native/tests`, and what builds the installers in `native/installer`. |
+| `crates/window` | What the app asks of its windows that GPUI does not do. The one crate where `unsafe` is allowed. |
 | `web` | The website. It is a project of its own: `pnpm --dir web install`, then `pnpm --dir web dev`. |
 | `docs` | The pictures in this file. |
 
@@ -172,7 +166,6 @@ No test captures your screen, moves your mouse, starts an app, opens your microp
 
 ```sh
 cargo test --workspace
-pnpm --dir app test
 ```
 
 To try the real thing by hand, without the app. The last two ask a real model, which costs a little:
