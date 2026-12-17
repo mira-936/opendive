@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/platform", "crates/model", "crates/whisper", "app/src-tauri"]
+members = ["crates/core", "crates/platform", "crates/model", "crates/whisper", "crates/window", "app/src-tauri", "native"]
 
 [workspace.package]
 version = "0.1.5"
@@ -14,6 +14,7 @@ opendive-core = { path = "crates/core" }
 opendive-platform = { path = "crates/platform" }
 opendive-model = { path = "crates/model" }
 opendive-whisper = { path = "crates/whisper" }
+opendive-window = { path = "crates/window" }
 base64 = "0.22"
 dotenvy = "0.15"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

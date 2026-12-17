@@ -1,0 +1,57 @@
+[package]
+name = "opendive-native"
+description = "The opendive desktop app drawn with GPUI: its windows, with no webview."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The words and choices of the panel are in the library, where tests reach them. The binary only
+# opens the windows.
+[lib]
+name = "opendive_native"
+path = "src/lib.rs"
+
+[[bin]]
+name = "opendive-native"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+dirs = "7"
+dotenvy.workspace = true
+# Answers from the threads that work come to the windows over its channel, which GPUI can wait on.
+futures = "0.3"
+# The shortcut that shows the panel, and Esc while a goal is worked on, heard from any program.
+global-hotkey = "0.8"
+image.workspace = true
+# Opens the account page in the browser, and the folder of the log.
+open = "5"
+opendive-core.workspace = true
+opendive-model.workspace = true
+opendive-platform.workspace = true
+opendive-whisper.workspace = true
+opendive-window.workspace = true
+# The languages of the computer, which speech written down on it is most likely in.
+sys-locale = "0.3"
+time = { version = "0.3", features = ["formatting"] }
+# The icon in the tray, or in the menu bar on macOS, and its menu.
+tray-icon = "0.25"
+# GPUI and its components, as one kit. The default features add X11 and the web, which this app
+# does not use.
+gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component", "assets"] }
+# The kit's own platform crate, with its shaders compiled when the app starts: building it then needs
+# no Metal compiler, which only a full Xcode has.
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["runtime_shaders"] }
+
+[build-dependencies]
+# The Windows app icon, put into the program.
+embed-resource = "3"
+
+[dev-dependencies]
+# The kit's headless windows, for tests that draw the panel and press its controls.
+gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component", "assets", "test-support"] }
+
+[lints]
+workspace = true
