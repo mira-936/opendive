@@ -28,7 +28,7 @@ pub struct OverlayView {
     woke: Option<Instant>,
     rang: Option<Instant>,
     rings: u64,
-    /// Draws once more when it has rested.
+    /// Draws again as it comes to rest, which starts it fading.
     rest: Option<Task<()>>,
 }
 
@@ -61,7 +61,8 @@ impl OverlayView {
             self.rang = Some(now);
         }
         if let Some(rests_at) = self.companion.rests_at() {
-            let wait = rests_at.saturating_duration_since(now) + FADE;
+            // It is woken as it comes to rest, not after: that drawing finds it fading, and asks for the next ones itself.
+            let wait = rests_at.saturating_duration_since(now);
             self.rest = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(wait).await;
                 let _ = this.update(cx, |_, cx| cx.notify());

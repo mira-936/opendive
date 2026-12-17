@@ -123,7 +123,6 @@ pub struct ModelSettings {
     ollama: Option<OllamaState>,
     /// Everything spent so far, written out.
     spent: String,
-    busy: bool,
     error: String,
 }
 
@@ -143,7 +142,6 @@ impl ModelSettings {
             codex: None,
             ollama: None,
             spent,
-            busy: false,
             error: String::new(),
         };
         if let Some(saved) = saved {
@@ -198,10 +196,6 @@ impl ModelSettings {
 
     pub fn is_custom(&self) -> bool {
         self.custom
-    }
-
-    pub fn is_busy(&self) -> bool {
-        self.busy
     }
 
     fn listing(&self) -> bool {
@@ -365,9 +359,6 @@ impl ModelSettings {
 
     /// Whether it can be saved as it is.
     pub fn ready(&self) -> bool {
-        if self.busy {
-            return false;
-        }
         let named = !self.model.trim().is_empty();
         if self.listing() {
             !self.offered().is_empty()
@@ -400,7 +391,7 @@ impl ModelSettings {
 
     /// Providers name their models differently, so a model chosen for one is not carried to the other.
     pub fn choose_provider(&mut self, next: Provider) {
-        if next == self.provider || self.busy {
+        if next == self.provider {
             return;
         }
         let named = match &self.saved {
@@ -428,9 +419,6 @@ impl ModelSettings {
 
     /// A choice of the list, by its value.
     pub fn pick_model(&mut self, value: &str) {
-        if self.busy {
-            return;
-        }
         self.custom = value == CUSTOM;
         self.model = if self.custom { String::new() } else { value.to_owned() };
     }
@@ -459,9 +447,8 @@ impl ModelSettings {
     }
 
     pub fn forget(&mut self) -> Option<Done> {
-        if self.saved.is_none() || self.busy {
-            return None;
-        }
+        // There is nothing to forget until something was saved.
+        self.saved.as_ref()?;
         let forgotten = self.desktop.forget_settings();
         self.finish(forgotten)
     }
@@ -471,7 +458,6 @@ impl ModelSettings {
             Ok(()) => Some(Done { changed: true }),
             Err(failure) => {
                 self.error = message_of(&failure);
-                self.busy = false;
                 None
             }
         }

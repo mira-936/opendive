@@ -984,21 +984,18 @@ impl PanelView {
         let Some(settings) = self.panel.model_settings() else {
             return self.page("model-settings");
         };
-        let busy = settings.is_busy();
         let provider = settings.provider();
         let provider_label = PROVIDERS.iter().find(|(each, _)| *each == provider).map_or("", |(_, label)| *label);
         let provider_button = pop_up_button(
             "provider",
             "Provider",
             provider_label,
-            !busy,
+            true,
             s,
             self.handle("provider", cx).as_ref(),
             &self.provider_area,
         );
-        let provider_button = if busy {
-            provider_button
-        } else {
+        let provider_button = {
             let selected = PROVIDERS.iter().position(|(each, _)| *each == provider);
             provider_button.on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 let items = PROVIDERS.iter().map(|(_, label)| (*label).to_owned()).collect();
@@ -1102,8 +1099,8 @@ impl PanelView {
             .aria_keyshortcuts("Enter")
             .when(ready, |save| save.on_click(self.on(cx, Panel::save_model)));
         let forget = settings.can_forget().then(|| {
-            push_button("forget", "Forget", Kind::Plain, !busy, s, self.handle("forget", cx).as_ref())
-                .when(!busy, |forget| forget.on_click(self.on(cx, Panel::forget_model)))
+            push_button("forget", "Forget", Kind::Plain, true, s, self.handle("forget", cx).as_ref())
+                .on_click(self.on(cx, Panel::forget_model))
         });
         // macOS puts the main button last, at the right; Windows puts it first.
         let actions = div().flex().justify_end().gap(px(8.));
@@ -1143,19 +1140,15 @@ impl PanelView {
             .iter()
             .find(|(value, _)| *value == picked)
             .map_or_else(|| picked.clone(), |(_, label)| label.clone());
-        let busy = settings.is_busy();
         let button = pop_up_button(
             "model-list",
             "Model",
             shown,
-            !busy,
+            true,
             s,
             self.handle("model-list", cx).as_ref(),
             &self.model_area,
         );
-        if busy {
-            return button.into_any_element();
-        }
         let selected = choices.iter().position(|(value, _)| *value == picked);
         button
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {

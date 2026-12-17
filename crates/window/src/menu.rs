@@ -17,8 +17,9 @@ pub struct Place {
 }
 
 /// Opens a menu of `items` at `place`, with `selected` marked, and gives `chosen` the one picked, or
-/// nothing when it was closed without a pick. Where the system has no such menu, `chosen` is given
-/// nothing at once.
+/// nothing when it was closed without a pick or the marked one was picked again. Where the system
+/// has no such menu, or cannot open one, `chosen` is given nothing at once. Menus asked for before
+/// the loop comes round open in the order they were asked for.
 pub fn pop_up(
     window: &impl HasWindowHandle,
     items: Vec<String>,
@@ -34,6 +35,7 @@ type Chosen = Box<dyn FnOnce(Option<usize>)>;
 #[cfg(target_os = "macos")]
 mod system {
     use std::cell::RefCell;
+    use std::collections::VecDeque;
     use std::ffi::c_void;
     use std::ptr::{self, NonNull};
 
@@ -54,7 +56,7 @@ mod system {
     }
 
     thread_local! {
-        static WAITING: RefCell<Vec<Waiting>> = const { RefCell::new(Vec::new()) };
+        static WAITING: RefCell<VecDeque<Waiting>> = const { RefCell::new(VecDeque::new()) };
     }
 
     #[repr(C)]
@@ -76,7 +78,7 @@ mod system {
         // has been shown, when it is released.
         let _: *mut AnyObject = unsafe { msg_send![view.as_ref(), retain] };
         WAITING.with(|waiting| {
-            waiting.borrow_mut().push(Waiting {
+            waiting.borrow_mut().push_back(Waiting {
                 view,
                 items,
                 selected,
@@ -90,7 +92,7 @@ mod system {
     }
 
     extern "C" fn open(_context: *mut c_void) {
-        let Some(waiting) = WAITING.with(|waiting| waiting.borrow_mut().pop()) else {
+        let Some(waiting) = WAITING.with(|waiting| waiting.borrow_mut().pop_front()) else {
             return;
         };
         let picked = show(&waiting);
@@ -144,6 +146,7 @@ mod system {
 #[cfg(windows)]
 mod system {
     use std::cell::RefCell;
+    use std::collections::VecDeque;
     use std::ffi::c_void;
     use std::ptr;
 
@@ -152,8 +155,8 @@ mod system {
     use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
     use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        AppendMenuW, CreatePopupMenu, DestroyMenu, KillTimer, MF_CHECKED, MF_STRING, SetForegroundWindow, SetTimer, TPM_LEFTALIGN,
-        TPM_RETURNCMD, TPM_TOPALIGN, TrackPopupMenuEx,
+        AppendMenuW, CreatePopupMenu, DestroyMenu, KillTimer, MF_CHECKED, MF_STRING, PostMessageW, SetForegroundWindow, SetTimer,
+        TPM_LEFTALIGN, TPM_RETURNCMD, TPM_TOPALIGN, TrackPopupMenuEx, WM_NULL,
     };
 
     use super::{Chosen, Place};
@@ -167,7 +170,7 @@ mod system {
     }
 
     thread_local! {
-        static WAITING: RefCell<Vec<Waiting>> = const { RefCell::new(Vec::new()) };
+        static WAITING: RefCell<VecDeque<Waiting>> = const { RefCell::new(VecDeque::new()) };
     }
 
     pub fn pop_up(window: &impl HasWindowHandle, items: Vec<String>, selected: Option<usize>, place: Place, chosen: Chosen) {
@@ -176,7 +179,7 @@ mod system {
             _ => return chosen(None),
         };
         WAITING.with(|waiting| {
-            waiting.borrow_mut().push(Waiting {
+            waiting.borrow_mut().push_back(Waiting {
                 hwnd,
                 items,
                 selected,
@@ -186,13 +189,19 @@ mod system {
         });
         // SAFETY: a timer of this thread, with no window, fires once its loop comes round; `open`
         // kills it.
-        unsafe { SetTimer(ptr::null_mut(), 0, 0, Some(open)) };
+        let timer = unsafe { SetTimer(ptr::null_mut(), 0, 0, Some(open)) };
+        if timer == 0 {
+            // No timer, so nothing would ever open it: it is taken back and answered now.
+            if let Some(waiting) = WAITING.with(|waiting| waiting.borrow_mut().pop_back()) {
+                (waiting.chosen)(None);
+            }
+        }
     }
 
     unsafe extern "system" fn open(_hwnd: HWND, _message: u32, timer: usize, _time: u32) {
         // SAFETY: the timer is this thread's own, made in `pop_up`.
         unsafe { KillTimer(ptr::null_mut(), timer) };
-        let Some(waiting) = WAITING.with(|waiting| waiting.borrow_mut().pop()) else {
+        let Some(waiting) = WAITING.with(|waiting| waiting.borrow_mut().pop_front()) else {
             return;
         };
         let picked = show(&waiting);
@@ -211,7 +220,8 @@ mod system {
                 return None;
             }
             for (index, item) in waiting.items.iter().enumerate() {
-                let title: Vec<u16> = item.encode_utf16().chain([0]).collect();
+                // One "&" would underline the letter after it, and not be shown.
+                let title: Vec<u16> = item.replace('&', "&&").encode_utf16().chain([0]).collect();
                 let checked = if Some(index) == waiting.selected { MF_CHECKED } else { 0 };
                 AppendMenuW(menu, MF_STRING | checked, index + 1, title.as_ptr());
             }
@@ -231,6 +241,8 @@ mod system {
                 ptr::null(),
             );
             DestroyMenu(menu);
+            // Without a message after it, a menu closed by a click elsewhere can come back at the next click.
+            PostMessageW(hwnd, WM_NULL, 0, 0);
             usize::try_from(picked)
                 .ok()?
                 .checked_sub(1)
