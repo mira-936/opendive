@@ -5,6 +5,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use futures::StreamExt;
+use gpui_kit::component::TitleBar;
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, AsyncApp, Bounds, Entity, Task, TitlebarOptions, WindowBackgroundAppearance, WindowBounds,
     WindowHandle, WindowKind, WindowOptions, px, size,
@@ -56,10 +57,7 @@ pub fn run() {
         let panel = Panel::new(shared, MAC);
         let opening = gpui_kit::open_window(panel_options(cx), cx, {
             let left = left.clone();
-            move |window, cx| {
-                opendive_window::use_system_background(window);
-                cx.new(|cx| PanelView::new(panel, left, window, cx))
-            }
+            move |window, cx| cx.new(|cx| PanelView::new(panel, left, window, cx))
         });
         cx.spawn(async move |cx| {
             let Ok((window, view)) = opening.await else {
@@ -93,29 +91,23 @@ pub fn run() {
     });
 }
 
-/// The panel: an ordinary window of the system, with its title bar, its buttons and its edges to
-/// make it larger, down to the size it opens at less a little.
+/// The panel: a window that draws its own top edge, with the system's buttons in it, and can be
+/// made larger from any edge, down to the size it opens at less a little.
 fn panel_options(cx: &App) -> WindowOptions {
     WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(440.), px(600.)), cx))),
-        window_min_size: Some(size(px(380.), px(460.))),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(420.), px(600.)), cx))),
+        window_min_size: Some(size(px(360.), px(460.))),
         titlebar: Some(TitlebarOptions {
-            title: Some("Opendive".into()),
-            appears_transparent: false,
-            traffic_light_position: None,
+            // The taskbar and the list of windows name it by this.
+            title: Some("opendive".into()),
+            ..TitleBar::title_bar_options()
         }),
         is_resizable: true,
         is_minimizable: true,
         focus: true,
         show: true,
-        // On macOS the system draws the window's background, tinted by the desktop picture as its own
-        // windows are, and the panel draws nothing over it.
-        window_background: if cfg!(target_os = "macos") {
-            WindowBackgroundAppearance::Transparent
-        } else {
-            WindowBackgroundAppearance::Opaque
-        },
-        ..Default::default()
+        window_background: WindowBackgroundAppearance::Opaque,
+        ..TitleBar::window_options()
     }
 }
 

@@ -78,6 +78,28 @@ fn writes_a_click_at_the_place_of_the_picture_that_was_clicked() {
 }
 
 #[test]
+fn writes_what_was_offered_to_try_in_the_box_and_sends_nothing() {
+    let mut window = open();
+
+    window.panel.suggest("Open the calculator");
+
+    assert_eq!(window.line(), "Open the calculator");
+    assert!(window.sent("send").is_empty());
+}
+
+#[test]
+fn is_fresh_until_something_is_sent() {
+    let mut window = open();
+    assert!(window.panel.fresh());
+
+    window.panel.suggest("Open the calculator");
+    assert!(window.panel.fresh());
+
+    window.panel.submit();
+    assert!(!window.panel.fresh());
+}
+
+#[test]
 fn runs_the_command_lists_the_step_and_empties_the_box() {
     let mut window = open();
     window.look();

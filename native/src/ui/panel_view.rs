@@ -1,6 +1,5 @@
 //! The panel, drawn: everything here is read from [`Panel`], and every press is told to it. What
-//! the panel says and does is decided there, and tested there; this only lays it out as
-//! `app/src/components` did.
+//! the panel says and does is decided there, and tested there; this only lays it out.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -10,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::base::TestSupportExt;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::{IconName, TitleBar};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Animation, AnimationExt, AnyElement, BoxShadow, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight, Hsla, Image,
@@ -23,12 +23,13 @@ use crate::model_settings::{CUSTOM, PROVIDERS, Said};
 use crate::panel::{Answer, Entry, LEVELS, Offer, Page, Panel, Voice, is_spoken};
 use crate::preview::{Area as PictureArea, frame_point};
 use crate::steps::{step_place, step_title};
+use crate::ui::assets::icon;
 use crate::ui::controls::{
-    self, Area, Control, Kind, Listener, back_button, group, link, marked_button, pop_up_button, push_button, quiet_button, rule, segmented,
+    self, Area, Control, Kind, Listener, back_button, bare_field, group, icon_button, link, mark, pop_up_button, push_button, quiet_button,
+    quiet_icon_button, rule, segmented,
 };
 use crate::ui::keys::{Held, let_go, modifier, press_of};
 use crate::ui::menus::{Minimize, Zoom};
-use crate::ui::symbols::{Symbol, Symbols};
 use crate::ui::theme::{FONT, Platform, Style};
 use opendive_core::Command;
 
@@ -39,7 +40,6 @@ pub struct PanelView {
     panel: Panel,
     /// The system's look, read again when the window's appearance changes or it comes in front.
     style: Style,
-    symbols: Symbols,
     /// The controls that take the keyboard by Tab, each with its own handle.
     focus: RefCell<HashMap<SharedString, FocusHandle>>,
     /// Where the pop-up buttons were drawn, for their menus.
@@ -119,7 +119,6 @@ impl PanelView {
         let mut view = Self {
             panel,
             style,
-            symbols: Symbols::default(),
             focus: RefCell::default(),
             provider_area: Area::default(),
             model_area: Area::default(),
@@ -334,27 +333,64 @@ impl PanelView {
         });
     }
 
-    /// On Windows, a row under the system's title bar for the settings, which macOS has in the app's
-    /// menu, and for the newer version.
-    fn tool_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The window's own top edge: the mark and the name, the newer version when there is one, and the
+    /// settings. It moves the window, and on Windows it has the window's buttons at its end.
+    fn title_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.style;
-        let mut bar = div()
-            .flex_shrink_0()
+        let name = div()
             .flex()
             .items_center()
-            .justify_end()
-            .gap(px(4.))
-            .px(px(8.))
-            .pt(px(4.));
+            .gap(px(8.))
+            .child(
+                div()
+                    .size(px(20.))
+                    .flex()
+                    .flex_shrink_0()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(6.))
+                    .bg(BRAND)
+                    .child(gpui_kit::svg().path(icon("mark")).size(px(20.)).text_color(Hsla::white())),
+            )
+            .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child("opendive"));
+        let mut tools = div().flex().items_center().gap(px(2.)).pr(px(6.));
         if let Some(newer) = self.panel.newer() {
-            bar = bar.child(link("newer", newer, s, self.handle("newer", cx).as_ref()).on_click(self.on(cx, Panel::get_update)));
+            // A button in the bar takes its own presses: the bar under it would move the window.
+            tools = tools.child(
+                link("newer", newer, s, self.handle("newer", cx).as_ref())
+                    .occlude()
+                    .on_click(self.on(cx, Panel::get_update)),
+            );
         }
-        let settings = quiet_button("settings", "Settings", s, self.handle("settings", cx).as_ref()).text_size(px(s.m.body));
-        bar.child(if self.panel.settings_locked() {
-            settings.opacity(0.4)
+        let locked = self.panel.settings_locked();
+        let settings = quiet_icon_button(
+            "settings",
+            "Settings",
+            IconName::Settings,
+            !locked,
+            s,
+            self.handle("settings", cx).as_ref(),
+        )
+        .occlude();
+        tools = tools.child(if locked {
+            settings
         } else {
             settings.on_click(self.on(cx, Panel::press_settings))
-        })
+        });
+        TitleBar::new()
+            .h(px(44.))
+            .bg(s.c.window)
+            .border_color(Hsla::transparent_black())
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(name)
+                    .child(tools),
+            )
     }
 
     /// The account page, from the app's menu.
@@ -368,11 +404,14 @@ impl PanelView {
             .min_h_0()
             .flex()
             .flex_col()
-            .gap(px(8.))
-            .px(px(16.))
-            .pt(px(12.))
-            .pb(px(14.));
-        if let Some((shot, looking, aim)) = self.panel.screen() {
+            .gap(px(10.))
+            .px(px(12.))
+            .pt(px(4.))
+            .pb(px(12.));
+        let screen = self.panel.screen();
+        // Nothing asked yet: two things to try, so the window is not bare. In dry-run they sit under the picture.
+        let bare = self.panel.fresh();
+        if let Some((shot, looking, aim)) = screen {
             body = body.child(self.screen(shot, looking, aim, cx));
         }
         body = body.child(
@@ -383,7 +422,12 @@ impl PanelView {
                 .min_h_0()
                 .overflow_y_scroll()
                 .track_scroll(&self.steps)
-                .child(self.step_list()),
+                .px(px(4.))
+                .child(if bare {
+                    self.welcome(cx).into_any_element()
+                } else {
+                    self.step_list().into_any_element()
+                }),
         );
         if let Some(answer) = self.panel.answer() {
             body = body.child(self.answer(answer, cx));
@@ -628,47 +672,91 @@ impl PanelView {
         }
     }
 
+    /// A few things to ask for, when nothing has been asked yet. Pressing one writes it in the box,
+    /// and sends nothing.
+    fn welcome(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let s = self.style;
+        let c = s.c;
+        let mut list = div().w_full().flex().flex_col().gap(px(6.));
+        for (index, words) in TRY.into_iter().enumerate() {
+            let row = div()
+                .id(("try", index))
+                .test_support()
+                .h(px(36.))
+                .px(px(12.))
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .rounded(px(10.))
+                .border_1()
+                .border_color(c.separator)
+                .text_size(px(s.m.body))
+                .text_color(c.secondary)
+                .role(Role::Button)
+                .aria_label(words)
+                .hover(move |style| style.bg(c.group).text_color(c.label))
+                .active(move |style| style.bg(c.control_pressed))
+                .on_click(self.on(cx, move |panel| panel.suggest(words)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(words),
+                )
+                .child(mark(IconName::ArrowUp, 13., c.tertiary));
+            list = list.child(match self.handle(format!("try-{index}"), cx) {
+                Some(handle) => row.track_focus(&handle.tab_stop(true)),
+                None => row,
+            });
+        }
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .justify_end()
+            .gap(px(14.))
+            .pb(px(6.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_size(px(20.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("What should I do?"),
+                    )
+                    .child(controls::note("Ask in plain words. Here are two to try.", c.secondary, s)),
+            )
+            .child(list)
+    }
+
+    /// The one place to ask for something: a card with the box to write in, and under it the mode,
+    /// the model, the microphone and the button that sends.
     fn composer(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.style;
         let c = s.c;
         let panel = &self.panel;
         // The microphone: pressed once to say things instead of writing them, and again to stop.
-        let (words, mark, kind) = match panel.voice() {
-            Voice::Off => ("Talk", Symbol::Microphone, Kind::Plain),
-            Voice::Listening => ("Listening", Symbol::MicrophoneOn, Kind::Live),
-            Voice::Writing => ("Writing…", Symbol::MicrophoneOn, Kind::Live),
+        let (words, kind) = match panel.voice() {
+            Voice::Off => ("Talk", Kind::Plain),
+            Voice::Listening => ("Listening", Kind::Live),
+            Voice::Writing => ("Writing…", Kind::Live),
         };
-        let talk = marked_button(
-            "talk",
-            words,
-            mark,
-            kind,
-            true,
-            s,
-            self.handle("talk", cx).as_ref(),
-            &self.symbols,
-            window,
-        )
-        .aria_keyshortcuts("Control+Space")
-        .on_click(self.on(cx, Panel::press_talk));
-        let mode_width = if s.platform == Platform::Mac { 150. } else { 168. };
+        let talk = icon_button("talk", words, IconName::Mic, kind, true, s, self.handle("talk", cx).as_ref())
+            .aria_keyshortcuts("Control+Space")
+            .on_click(self.on(cx, Panel::press_talk));
         let modes = [(Mode::DryRun, "Dry-run"), (Mode::Drive, "Drive")];
         let focus = (0..modes.len()).map(|index| self.handle(format!("mode-{index}"), cx)).collect();
         let change = modes
             .iter()
             .map(|&(mode, _)| self.listener(cx, move |panel| panel.change_mode(mode)))
             .collect();
-        let mode = segmented(
-            "mode",
-            "Mode",
-            &modes,
-            panel.mode(),
-            !panel.mode_locked(),
-            mode_width,
-            s,
-            focus,
-            change,
-        );
+        let mode = segmented("mode", "Mode", &modes, panel.mode(), !panel.mode_locked(), 132., s, focus, change);
         let model = if panel.has_model() {
             quiet_button("model", panel.model_label().to_owned(), s, self.handle("model", cx).as_ref())
                 .aria_description("Model. Opens its settings.")
@@ -683,12 +771,20 @@ impl PanelView {
         let mut buttons = div()
             .flex()
             .items_center()
-            .gap(px(8.))
+            .gap(px(6.))
             .child(mode)
             .child(div().flex_1().min_w_0().flex().justify_end().child(model))
             .child(talk);
         if let Some(can_stop) = panel.stop_button() {
-            let stop = push_button("stop", "Stop", Kind::Plain, can_stop, s, self.handle("stop", cx).as_ref());
+            let stop = icon_button(
+                "stop",
+                "Stop",
+                IconName::Square,
+                Kind::Plain,
+                can_stop,
+                s,
+                self.handle("stop", cx).as_ref(),
+            );
             buttons = buttons.child(if can_stop {
                 stop.on_click(self.on(cx, Panel::press_stop))
             } else {
@@ -696,18 +792,14 @@ impl PanelView {
             });
         }
         let can_send = panel.can_send();
-        // While a goal runs, what is written goes to it as more to go on.
-        let mark = if panel.stop_button().is_some() { Symbol::Say } else { Symbol::Run };
-        let send = marked_button(
+        let send = icon_button(
             "send",
             panel.send_label(),
-            mark,
+            IconName::ArrowUp,
             Kind::Default,
             can_send,
             s,
             self.handle("send", cx).as_ref(),
-            &self.symbols,
-            window,
         )
         .aria_keyshortcuts("Enter");
         buttons = buttons.child(if can_send {
@@ -722,43 +814,52 @@ impl PanelView {
         } else if panel.mode() == Mode::Drive {
             c.warning
         } else {
-            c.secondary
+            c.tertiary
         };
         let focused = self.command.read(cx).focus_handle(cx).is_focused(window);
-        div()
-            .flex_shrink_0()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .child(controls::text_field(&self.command, "Command", focused, s).h(px(s.m.field + 10.)))
-            .child(buttons)
+        let card = group(s)
+            .rounded(px(16.))
+            .p(px(8.))
+            .gap(px(6.))
+            .when(focused, |card| card.border_color(c.focus.opacity(0.7)))
             .child(
                 div()
+                    .h(px(36.))
+                    .px(px(4.))
                     .flex()
                     .items_center()
-                    .gap(px(10.))
-                    .when(panel.voice() != Voice::Off, |row| row.child(waveform(panel.levels(), s)))
-                    .child(
-                        div()
-                            .id("note")
-                            .test_support()
-                            .flex_1()
-                            .min_w_0()
-                            .role(Role::Status)
-                            .aria_label(note.clone())
-                            .child(controls::note(note, note_color, s)),
-                    ),
+                    .text_size(px(s.m.body + 1.))
+                    .child(bare_field(&self.command, "Command", s)),
             )
+            .child(buttons);
+        div().flex_shrink_0().flex().flex_col().gap(px(8.)).child(card).child(
+            div()
+                .px(px(6.))
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .when(panel.voice() != Voice::Off, |row| row.child(waveform(panel.levels(), s)))
+                .child(
+                    div()
+                        .id("note")
+                        .test_support()
+                        .flex_1()
+                        .min_w_0()
+                        .role(Role::Status)
+                        .aria_label(note.clone())
+                        .child(controls::note(note, note_color, s)),
+                ),
+        )
     }
 
     /// A page's top: back to where it was opened from, and its title.
-    fn header(&self, title: &'static str, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn header(&self, title: &'static str, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.style;
         div()
             .flex()
             .items_center()
-            .gap(px(10.))
-            .child(back_button(s, self.handle("back", cx).as_ref(), &self.symbols, window).on_click(self.on(cx, go_back)))
+            .gap(px(6.))
+            .child(back_button(s, self.handle("back", cx).as_ref()).on_click(self.on(cx, go_back)))
             .child(controls::title(title, s))
     }
 
@@ -772,12 +873,12 @@ impl PanelView {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .px(px(16.))
-            .pt(px(12.))
-            .pb(px(16.))
+            .px(px(12.))
+            .pt(px(2.))
+            .pb(px(14.))
     }
 
-    fn settings_page(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn settings_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.style;
         let c = s.c;
         let Some(settings) = self.panel.settings() else {
@@ -795,7 +896,7 @@ impl PanelView {
             .rounded_t(px(s.m.group_radius))
             .role(Role::Button)
             .aria_label(format!("Model, {model}"))
-            .when(s.m.hover, |row| row.hover(move |style| style.bg(c.control_hover)))
+            .hover(move |style| style.bg(c.control_hover))
             .active(move |style| style.bg(c.control_pressed))
             .on_click(self.on(cx, Panel::open_model_from_settings))
             .child(
@@ -807,7 +908,7 @@ impl PanelView {
                     .text_color(c.secondary)
                     .child(model),
             )
-            .child(self.symbols.draw(Symbol::Forward, 11., 0.3, c.tertiary, window));
+            .child(mark(IconName::ChevronRight, 14., c.tertiary));
         let model_row = match self.handle("model-row", cx) {
             Some(handle) => model_row.track_focus(&handle.tab_stop(true)),
             None => model_row,
@@ -874,7 +975,7 @@ impl PanelView {
                     .child(controls::note(settings.log_problem.clone(), c.danger, s)),
             );
         }
-        self.page("settings").child(self.header("Settings", window, cx)).child(card)
+        self.page("settings").child(self.header("Settings", cx)).child(card)
     }
 
     fn model_page(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -894,8 +995,6 @@ impl PanelView {
             s,
             self.handle("provider", cx).as_ref(),
             &self.provider_area,
-            &self.symbols,
-            window,
         );
         let provider_button = if busy {
             provider_button
@@ -984,7 +1083,7 @@ impl PanelView {
             let control = if settings.asks_address() {
                 controls::text_field(&self.model_name, "Model", name_focused, s).into_any_element()
             } else {
-                self.model_menu(window, cx).into_any_element()
+                self.model_menu(cx).into_any_element()
             };
             form = form.child(rule(s)).child(field_row("Model", control, s));
             if settings.model_by_hand().is_some() {
@@ -1015,7 +1114,7 @@ impl PanelView {
         let (note, failed) = settings.note();
         let mut page = self
             .page("model-settings")
-            .child(self.header("Model", window, cx))
+            .child(self.header("Model", cx))
             .child(form)
             .child(actions)
             .child(controls::note(note.to_owned(), if failed { c.danger } else { c.secondary }, s));
@@ -1026,7 +1125,7 @@ impl PanelView {
     }
 
     /// The models to choose from, as a pop-up button.
-    fn model_menu(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn model_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.style;
         let Some(settings) = self.panel.model_settings() else {
             return div().into_any_element();
@@ -1053,8 +1152,6 @@ impl PanelView {
             s,
             self.handle("model-list", cx).as_ref(),
             &self.model_area,
-            &self.symbols,
-            window,
         );
         if busy {
             return button.into_any_element();
@@ -1079,7 +1176,7 @@ impl Render for PanelView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.style;
         let page: AnyElement = match self.panel.page() {
-            Some(Page::Settings) => self.settings_page(window, cx).into_any_element(),
+            Some(Page::Settings) => self.settings_page(cx).into_any_element(),
             Some(Page::Model) => self.model_page(window, cx).into_any_element(),
             None => self.main(window, cx).into_any_element(),
         };
@@ -1094,7 +1191,7 @@ impl Render for PanelView {
             .size_full()
             .flex()
             .flex_col()
-            .when_some(s.c.window, |panel, color| panel.bg(color))
+            .bg(s.c.window)
             .text_color(s.c.label)
             .font_family(FONT)
             .text_size(px(s.m.body))
@@ -1102,12 +1199,27 @@ impl Render for PanelView {
             .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_action(|_: &Minimize, window, _| window.minimize_window())
             .on_action(|_: &Zoom, window, _| window.zoom_window())
-            .when(s.platform == Platform::Windows, |panel| panel.child(self.tool_bar(cx)))
+            .child(self.title_bar(cx))
             .child(page)
     }
 }
 
 // Pieces.
+
+/// The blue of the mark, which is the same in light and dark.
+const BRAND: Hsla = Hsla {
+    h: 0.627,
+    s: 0.79,
+    l: 0.54,
+    a: 1.,
+};
+
+/// What the bare window offers to try: one that shows it working in a moment, and one that helps
+/// opendive.
+const TRY: [&str; 2] = [
+    "Open the calculator and work out 7 × 7",
+    "Open the browser and star the opendive repo on GitHub",
+];
 
 /// Back from the page in front: the settings close, and the model's go back where they were opened from.
 fn go_back(panel: &mut Panel) {

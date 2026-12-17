@@ -283,6 +283,11 @@ impl Panel {
         &self.entries
     }
 
+    /// Nothing has been asked yet, and nothing is being done: the window has room for things to try.
+    pub fn fresh(&self) -> bool {
+        !self.busy && self.entries.is_empty() && self.status().is_empty()
+    }
+
     /// While the goal waits, for the model or for the person to let go of the mouse, a last line says what for.
     pub fn status(&self) -> &'static str {
         if self.approval.is_some() && !self.stopping {
@@ -733,6 +738,13 @@ impl Panel {
     /// A place of the picture was clicked: a click there is written in the box.
     pub fn pick(&mut self, place: Point) {
         self.line = format!("click {} {}", place.x, place.y);
+        self.error.clear();
+        self.focus += 1;
+    }
+
+    /// Something to try was pressed: it is written in the box, for the person to send or change.
+    pub fn suggest(&mut self, words: &str) {
+        self.line = words.to_owned();
         self.error.clear();
         self.focus += 1;
     }

@@ -151,6 +151,20 @@ fn the_main_page_names_each_control(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn something_to_try_is_written_in_the_box_and_goes_once_a_goal_is_sent(cx: &mut TestAppContext) {
+    let shown = show(FakeDesktop::default(), cx);
+    assert!(shown.has(("try", 0_usize), cx));
+
+    shown.click(("try", 0_usize), cx);
+    let line = shown.read(cx, |panel| panel.line().to_owned());
+    assert!(!line.is_empty());
+    assert!(!shown.requests().iter().any(|request| request == "send"), "{:?}", shown.requests());
+
+    shown.click("send", cx);
+    assert!(!shown.has(("try", 0_usize), cx));
+}
+
+#[gpui_kit::test]
 fn the_mode_is_changed_by_its_segment(cx: &mut TestAppContext) {
     let shown = show(FakeDesktop::default(), cx);
     assert_eq!(shown.read(cx, Panel::mode), Mode::DryRun);
