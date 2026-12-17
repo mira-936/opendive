@@ -1,6 +1,6 @@
 use opendive_core::controls::MAX_CONTROLS;
 use opendive_core::fakes::{FakeControls, FakeInput, FakeModel, FakeScreen, Sent};
-use opendive_core::{Agent, Bounds, Button, Control, Error, Event, Executor, Mode, Point, Session, Size};
+use opendive_core::{Agent, Bounds, Button, Control, Error, Event, Executor, Mode, Point, Scale, Session, Size};
 
 fn button(number: u32, name: &str, bounds: Bounds) -> Control {
     Control::new(number, "button", name, bounds, true)
@@ -48,6 +48,17 @@ fn places_in_the_list_are_pixels_of_the_picture_and_clicks_are_units_of_the_disp
 
     assert_eq!(step.at, Some(Point::new(200, 110)));
     assert_eq!(input.sent(), [Sent::Move(Point::new(200, 110)), Sent::Click(Button::Left)]);
+}
+
+#[test]
+fn places_in_the_list_are_on_the_scale_of_the_model() {
+    let controls = FakeControls::new(vec![save()]);
+    let mut session = session(&controls, &FakeInput::new(), Mode::Drive);
+    session.set_scale(Scale::Thousandths);
+
+    // (200, 110) of 1280×720.
+    assert_eq!(session.list_controls(), "#3 button \"Save\" 156 152\n");
+    assert_eq!(session.act("click #3").unwrap().at, Some(Point::new(200, 110)));
 }
 
 #[test]

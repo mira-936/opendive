@@ -3,7 +3,7 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use opendive_core::prompt::{instructions, question};
-use opendive_core::{Ask, Frame, Model, ModelError};
+use opendive_core::{Ask, Frame, Model, ModelError, Scale};
 use serde_json::{Value, json};
 
 use crate::config::Config;
@@ -49,7 +49,7 @@ impl<T: Transport> ChatModel<T> {
         Ok(json!({
             "model": self.config.model,
             "messages": [
-                { "role": "system", "content": instructions(ask.picture.size()) },
+                { "role": "system", "content": instructions(ask.picture.size(), self.scale()) },
                 { "role": "user", "content": [
                     { "type": "text", "text": question(ask.goal, ask.controls, ask.past) },
                     // "high" keeps the picture at its own size, so a pixel the model names is a pixel of it.
@@ -72,6 +72,15 @@ impl<T: Transport> Model for ChatModel<T> {
             (self.on_spent)(spent);
         }
         reply_text(&body).ok_or_else(|| answer.unreadable())
+    }
+
+    /// Gemini was taught to point from 0 to 1000, and does so even when it is asked for pixels.
+    fn scale(&self) -> Scale {
+        if self.config.model.to_ascii_lowercase().contains("gemini") {
+            Scale::Thousandths
+        } else {
+            Scale::Pixels
+        }
     }
 }
 

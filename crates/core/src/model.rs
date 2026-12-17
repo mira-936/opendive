@@ -6,13 +6,14 @@
 use thiserror::Error;
 
 use crate::frame::Frame;
+use crate::geometry::Scale;
 
 /// What a model is asked each turn.
 #[derive(Debug, Clone, Copy)]
 pub struct Ask<'a> {
     /// What the person wants done, in their words.
     pub goal: &'a str,
-    /// The screen as it is now. Commands point at its pixels.
+    /// The screen as it is now. Commands point at places on it, on the model's [`Scale`].
     pub picture: &'a Frame,
     /// The controls of the window in front, one a line, that commands can name by number. Empty
     /// when they could not be read.
@@ -61,11 +62,20 @@ pub enum ModelError {
 pub trait Model {
     /// The model's reply: commands, one per line.
     fn next(&mut self, ask: &Ask<'_>) -> Result<String, ModelError>;
+
+    /// What the X and Y of its commands count.
+    fn scale(&self) -> Scale {
+        Scale::Pixels
+    }
 }
 
 /// Lets an agent be given whichever model was chosen while the app runs.
 impl<M: Model + ?Sized> Model for Box<M> {
     fn next(&mut self, ask: &Ask<'_>) -> Result<String, ModelError> {
         (**self).next(ask)
+    }
+
+    fn scale(&self) -> Scale {
+        (**self).scale()
     }
 }

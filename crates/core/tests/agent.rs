@@ -4,7 +4,8 @@ use std::time::Duration;
 use opendive_core::agent::{AT_REST, GLANCE, SETTLE};
 use opendive_core::fakes::{FakeInput, FakeLauncher, FakeModel, FakeScreen, Sent};
 use opendive_core::{
-    Agent, Button, Command, DesktopError, Ending, Error, Event, Executor, Mode, ModelError, Point, Said, Session, Size, Stop, Thing,
+    Agent, Button, Command, DesktopError, Ending, Error, Event, Executor, Mode, Model, ModelError, Point, Said, Scale, Session, Size, Stop,
+    Thing,
 };
 
 /// A screen the size of the picture a model is shown, so a pixel of one is a pixel of the other.
@@ -814,4 +815,41 @@ fn each_answer_of_the_model_is_told_of_before_it_is_carried_out() {
         .unwrap();
 
     assert_eq!(events[..4], ["asking 1", "replied", "aim wait 5", "step wait 5"]);
+}
+
+#[test]
+fn a_model_that_points_from_0_to_1000_is_followed_to_the_same_place() {
+    let (screen, input) = (FakeScreen::new(Size::new(1920, 1080)), FakeInput::new());
+    let model = FakeModel::replying(["click 237 251\nclick 0 0\nclick 1000 1000", "done \"ok\""]).on(Scale::Thousandths);
+    let mut session = session(&screen, &input, Mode::Drive);
+
+    // In a box, as the app hands it over.
+    let ending = Agent::new(Box::new(model) as Box<dyn Model>)
+        .with_pause(|_| {})
+        .run(&mut session, "save it", |_| {});
+
+    assert_eq!(ending, Ok(Ending::Done { summary: "ok".into() }));
+    let click = Sent::Click(Button::Left);
+    assert_eq!(
+        input.sent(),
+        [
+            Sent::Move(Point::new(455, 271)),
+            click.clone(),
+            Sent::Move(Point::new(0, 0)),
+            click.clone(),
+            Sent::Move(Point::new(1919, 1079)),
+            click,
+        ]
+    );
+}
+
+#[test]
+fn a_command_by_hand_is_in_pixels_after_a_model_that_is_not() {
+    let (screen, input) = (screen(), FakeInput::new());
+    let model = FakeModel::replying(["done \"ok\""]).on(Scale::Thousandths);
+    let mut session = session(&screen, &input, Mode::Drive);
+
+    agent(&model).run(&mut session, "save it", |_| {}).unwrap();
+
+    assert_eq!(session.plan("click 1200 700").unwrap().at, Some(Point::new(1200, 700)));
 }

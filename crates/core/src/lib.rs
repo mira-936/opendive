@@ -30,7 +30,7 @@ pub use error::Error;
 pub use executor::{Executor, Mode, Step};
 pub use frame::Frame;
 pub use gate::{Danger, Front, Risk, Target};
-pub use geometry::{Bounds, Display, FrameMap, OutsideFrame, Point, Size, Spot};
+pub use geometry::{Bounds, Display, FrameMap, OutsideFrame, Point, Scale, Size, Spot};
 pub use launch::{App, Folder, Launcher, OpenError, Thing, Window};
 pub use model::{Ask, Model, ModelError, Turn};
 pub use phrases::Phrases;

@@ -12,7 +12,7 @@ use crate::desktop::{Input, Screen};
 use crate::error::Error;
 use crate::executor::{Mode, Step};
 use crate::gate::Danger;
-use crate::geometry::Point;
+use crate::geometry::{Point, Scale};
 use crate::model::{Ask, Model, ModelError, Turn};
 use crate::prompt::{MAX_LINES, command_lines};
 use crate::session::{FRAME_WIDTH, Session};
@@ -251,7 +251,10 @@ impl<M: Model> Agent<M> {
         // A stop asked for during the last run is not meant for this one.
         self.stop.clear();
         self.said.open();
+        session.set_scale(self.model.scale());
         let ending = self.work(session, goal, on);
+        // What a person writes by hand after the run is in pixels.
+        session.set_scale(Scale::Pixels);
         self.said.close();
         ending
     }

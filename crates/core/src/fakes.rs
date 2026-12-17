@@ -13,7 +13,7 @@ use crate::controls::{Control, Controls};
 use crate::desktop::{DesktopError, Input, Screen};
 use crate::frame::Frame;
 use crate::gate::{Front, Target};
-use crate::geometry::{Display, Point, Size};
+use crate::geometry::{Display, Point, Scale, Size};
 use crate::launch::{App, Launcher, Thing, Window};
 use crate::model::{Ask, Model, ModelError, Turn};
 
@@ -342,6 +342,7 @@ pub struct Asked {
 pub struct FakeModel {
     replies: Arc<Mutex<VecDeque<Result<String, ModelError>>>>,
     asked: Arc<Mutex<Vec<Asked>>>,
+    scale: Scale,
 }
 
 impl FakeModel {
@@ -352,6 +353,12 @@ impl FakeModel {
             model.then(Ok(reply.to_owned()));
         }
         model
+    }
+
+    /// Points on this scale.
+    pub fn on(mut self, scale: Scale) -> Self {
+        self.scale = scale;
+        self
     }
 
     /// Adds one more answer: a reply, or a failure such as the network being down.
@@ -378,5 +385,9 @@ impl Model for FakeModel {
             .expect("the replies")
             .pop_front()
             .unwrap_or_else(|| Err(ModelError::Unreachable("the fake has no more replies".into())))
+    }
+
+    fn scale(&self) -> Scale {
+        self.scale
     }
 }

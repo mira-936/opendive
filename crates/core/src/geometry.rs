@@ -101,6 +101,26 @@ pub struct OutsideFrame {
     pub frame: Size,
 }
 
+/// What the X and Y of a command count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Scale {
+    /// Pixels of the picture.
+    #[default]
+    Pixels,
+    /// 0 to 1000 across the picture and down it, whatever its size.
+    Thousandths,
+}
+
+impl Scale {
+    /// How many places there are across a picture of this size, and down it.
+    pub fn places(self, picture: Size) -> Size {
+        match self {
+            Self::Pixels => picture,
+            Self::Thousandths => Size::new(1001, 1001),
+        }
+    }
+}
+
 /// Which frame a model was shown, and the display it is a picture of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FrameMap {
