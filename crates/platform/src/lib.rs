@@ -24,4 +24,4 @@ pub use launcher::SystemLauncher;
 pub use mac_controls::SystemControls;
 pub use microphone::Listening;
 pub use screen::SystemScreen;
-pub use system::system;
+pub use system::{from_store, system};
