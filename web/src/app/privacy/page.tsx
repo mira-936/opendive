@@ -9,7 +9,7 @@ export const metadata = companyPageMetadata(COMPANY_PAGES.privacy);
 export default function PrivacyPage() {
   if (!COMPANY) notFound();
   return (
-    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing about you. This website records visits." updated="December 17, 2026">
+    <TextPage title={COMPANY_PAGES.privacy.title} intro="The app sends us nothing about you. This website records visits." updated="December 18, 2026">
       <h2>The app</h2>
       <p>The app has no accounts and no server of its own. What you ask for, your screen and your voice never come to us.</p>
       <p>When you ask for something in plain words, each turn gives the model you chose:</p>
@@ -44,6 +44,7 @@ export default function PrivacyPage() {
       <p>Your settings, your key and the total you spent are kept in files on your computer. The key is sent only to the provider or server it is for. What each provider does with what it receives is in its own terms and privacy policy.</p>
       <p>Version 0.1.3 and older send no names of controls, and have no voice with a ChatGPT subscription. Version 0.1.4 and older have none with Ollama, or with a server that takes no speech.</p>
       <p>When the app starts, it asks this website which version is the newest, to tell you when one is out. Nothing is sent with the question: not who you are, and not which version you have. As with any request, the company that hosts this website receives your IP address.</p>
+      <p>Once SignPath Foundation approves opendive, it signs the Windows installer for free, with SignPath.io. They receive the installer to sign it, and nothing about you.</p>
 
       <h2>This website</h2>
       <p>We may record visits with PostHog, a service that stores them for us, to see which pages are read and what is confusing:</p>
