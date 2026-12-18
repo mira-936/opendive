@@ -1208,10 +1208,10 @@ const BRAND: Hsla = Hsla {
 };
 
 /// What the bare window offers to try: one that shows it working in a moment, and one that helps
-/// opendive.
+/// opendive. The second names the repo's address, so the model cannot find and star another one.
 const TRY: [&str; 2] = [
     "Open the calculator and work out 7 × 7",
-    "Open the browser and star the opendive repo on GitHub",
+    "Open github.com/sourabhsinha396/opendive in the browser and star it",
 ];
 
 /// Back from the page in front: the settings close, and the model's go back where they were opened from.
