@@ -43,7 +43,7 @@ export default function PrivacyPage() {
       <p>A command you write yourself, such as a click at a place, is carried out on your computer and sent nowhere. Only an &quot;open&quot; that finds nothing to open is then sent as something you asked for.</p>
       <p>Your settings, your key and the total you spent are kept in files on your computer. The key is sent only to the provider or server it is for. What each provider does with what it receives is in its own terms and privacy policy.</p>
       <p>Version 0.1.3 and older send no names of controls, and have no voice with a ChatGPT subscription. Version 0.1.4 and older have none with Ollama, or with a server that takes no speech.</p>
-      <p>When the app starts, it asks this website which version is the newest, to tell you when one is out. Nothing is sent with the question: not who you are, and not which version you have. As with any request, the company that hosts this website receives your IP address.</p>
+      <p>When the app starts, it asks this website which version is the newest, to tell you when one is out. Nothing is sent with the question: not who you are, and not which version you have. As with any request, the company that hosts this website receives your IP address. A copy from the Microsoft Store does not ask: the Store updates it.</p>
       <p>Once SignPath Foundation approves opendive, it signs the Windows installer for free, with SignPath.io. They receive the installer to sign it, and nothing about you.</p>
 
       <h2>This website</h2>

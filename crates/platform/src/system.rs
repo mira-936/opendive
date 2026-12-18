@@ -21,3 +21,18 @@ fn version() -> String {
         .unwrap_or_default();
     format!("macOS {}", version.trim())
 }
+
+/// Whether this copy was installed from the Microsoft Store, which keeps it up to date itself. Only
+/// a packaged app has a package of its own.
+#[cfg(windows)]
+#[must_use]
+pub fn from_store() -> bool {
+    windows::ApplicationModel::Package::Current().is_ok()
+}
+
+/// There is no Store copy on macOS.
+#[cfg(not(windows))]
+#[must_use]
+pub const fn from_store() -> bool {
+    false
+}

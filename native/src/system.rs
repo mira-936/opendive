@@ -323,8 +323,12 @@ impl Desktop for SystemDesktop {
         Spent::read(&self.desk.folders.spent())
     }
 
-    /// It is only said: nothing is downloaded.
+    /// It is only said: nothing is downloaded. A copy from the Microsoft Store does not ask: the Store
+    /// updates it, and the website's installer is not for it.
     fn ask_update(&self) {
+        if opendive_platform::from_store() {
+            return;
+        }
         self.on_a_thread(
             |_| Message::Newer(update::newer_than(env!("CARGO_PKG_VERSION"))),
             |_| Message::Newer(None),
