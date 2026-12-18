@@ -12,7 +12,7 @@ const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 const CHAT_WORKSPACE = process.env.NEXT_PUBLIC_WHILEISLEEP_WORKSPACE?.trim();
 
 export const metadata: Metadata = {
-  // Addresses below, and the picture in opengraph-image.tsx, are completed with this one.
+  // Addresses below, and the picture in opengraph-image.jpg, are completed with this one.
   metadataBase: new URL(SITE_URL),
   title: { default: TITLE, template: `%s | ${SITE_NAME}` },
   description: DESCRIPTION,

@@ -32,7 +32,7 @@ export const companyPages = (): CompanyPage[] => (COMPANY ? Object.values(COMPAN
 /** The title, the address search engines should list, and what a link to the page shows. */
 export function companyPageMetadata({ path, title, description }: CompanyPage): Metadata {
   // Said here in full: what the layout says of link previews is replaced, not added to.
-  const shared = { title: `${title} | ${SITE_NAME}`, description, images: "/opengraph-image" };
+  const shared = { title: `${title} | ${SITE_NAME}`, description, images: "/opengraph-image.jpg" };
   return {
     title,
     description,
