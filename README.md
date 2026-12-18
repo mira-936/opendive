@@ -3,8 +3,8 @@
 An open-source alternative to OpenAI's Skydive: tell your computer what to do and watch it happen.
 For Windows and macOS, with any provider and any model.
 
-<a href="https://opendive.chat/#download"><img src="docs/download-windows.svg" alt="Download for Windows" height="44"></a>
-<a href="https://opendive.chat/#download"><img src="docs/download-macos.svg" alt="Download for macOS" height="44"></a>
+<a href="https://github.com/sourabhsinha396/opendive/releases/latest"><img src="docs/download-windows.svg" alt="Download for Windows" height="44"></a>
+<a href="https://github.com/sourabhsinha396/opendive/releases/latest"><img src="docs/download-macos.svg" alt="Download for macOS" height="44"></a>
 <a href="https://www.producthunt.com/products/opendive-2"><img src="docs/product-hunt.svg" alt="opendive on Product Hunt" height="44"></a>
 
 ![Told out loud to open Settings and turn on Dark mode, opendive opens it, clicks Appearance, then the switch, and the screen goes dark](docs/goal.gif)
@@ -45,7 +45,8 @@ can be wrong: watch what it does.
 
 ## Install it
 
-Get the free installer from [opendive.chat](https://opendive.chat/#download), without an account. It is not signed
+Get the free installer from [opendive.chat](https://opendive.chat/#download) or
+[GitHub releases](https://github.com/sourabhsinha396/opendive/releases/latest), without an account. It is not signed
 yet, so your computer warns you before it opens it.
 
 - **Windows**: run the `.msi`. If Windows says it protected your PC, click **More info**, then **Run anyway**.

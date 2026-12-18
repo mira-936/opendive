@@ -3,6 +3,7 @@ import Link from "next/link";
 import { OpeningSteps } from "@/components/opening-steps";
 import { SystemMark } from "@/components/system-mark";
 import { SYSTEMS, type System } from "@/lib/installers";
+import { RELEASES_URL } from "@/lib/site";
 
 const FEATURES = ["Free, no account or card", "No build tools", "Your ChatGPT plan or your own key"];
 
@@ -33,6 +34,13 @@ export function FreeInstaller() {
 
       <p className="mt-6 text-center text-[13px] text-muted-foreground">The model is not included. Use your ChatGPT plan, or a key and pay your provider for what you use.</p>
       <p className="mt-1.5 text-center text-[13px] text-muted-foreground">The installer is not signed yet: Windows and macOS warn before they open it.</p>
+      <p className="mt-1.5 text-center text-[13px] text-muted-foreground">
+        Also on{" "}
+        <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+          GitHub releases
+        </a>
+        .
+      </p>
     </div>
   );
 }

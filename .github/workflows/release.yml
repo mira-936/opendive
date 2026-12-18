@@ -1,16 +1,22 @@
 name: Release
 
-# Pushing a version tag, such as v0.1.0, builds the installers and puts them in the private bucket the
-# website hands them out from. They are sold, so they never go into a GitHub release or a workflow
-# artifact: anyone could download those from a public repository.
+# Pushing a version tag, such as v0.1.0, builds the installers, puts them in the bucket the website
+# hands them out from, and in a GitHub release of that tag. A tag pushed before this workflow made
+# GitHub releases gets one when the workflow is run by hand with that tag.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to release, such as v0.1.6
+        required: true
 
 permissions:
   contents: read
 
 env:
+  TAG: ${{ inputs.tag || github.ref_name }}
   S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
   STORAGE_BUCKET: ${{ secrets.STORAGE_BUCKET }}
 
@@ -19,8 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
       # The installers take their version from Cargo.toml, so a tag that says another one stops here.
-      - run: grep -Fxq "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml || { echo "::error::$GITHUB_REF_NAME is not the version in Cargo.toml"; exit 1; }
+      - run: grep -Fxq "version = \"${TAG#v}\"" Cargo.toml || { echo "::error::$TAG is not the version in Cargo.toml"; exit 1; }
       # Building takes long, so a missing bucket is found first.
       - run: aws s3 ls "s3://$STORAGE_BUCKET" --endpoint-url "$S3_ENDPOINT_URL"
         env:
@@ -44,6 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.TAG }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -65,3 +75,36 @@ jobs:
           AWS_DEFAULT_REGION: auto
           # R2 does not take every checksum the tool adds by itself.
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      # Handed to the github-release job, which puts both systems' installers in one release.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ runner.os }}
+          path: ${{ matrix.installer }}
+          if-no-files-found: error
+
+  github-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: installers
+      # Run again for the same tag, it replaces the files of the release already there.
+      - run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" installers/* --clobber
+          else
+            gh release create "$TAG" installers/* --verify-tag --title "opendive $TAG" --generate-notes
+          fi
+      # Only the three newest releases are kept. The tags of older ones stay, and so do their
+      # installers in the bucket.
+      - run: |
+          gh release list --exclude-drafts --limit 100 --json tagName --jq '.[3:][].tagName' |
+            while read -r old; do gh release delete "$old" --yes; done

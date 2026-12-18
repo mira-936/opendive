@@ -8,6 +8,9 @@ export const TITLE = "opendive: tell your computer what to do";
 /** Where the source code is. */
 export const REPO_URL = "https://github.com/sourabhsinha396/opendive";
 
+/** The installers of every version, on GitHub. */
+export const RELEASES_URL = `${REPO_URL}/releases/latest`;
+
 /** Where someone who likes it can give a little. */
 export const COFFEE_URL = "https://buymeacoffee.com/sourabhsinz";
 
