@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - native/installer/**
+      - native/icons/store/**
       - .github/workflows/installers.yml
       - .github/workflows/release.yml
 
@@ -38,6 +39,7 @@ jobs:
         run: |
           cargo build --locked --release -p opendive-native
           ./native/installer/windows.ps1
+          ./native/installer/windows-msix.ps1
       - name: macOS disk image
         if: runner.os == 'macOS'
         run: ./native/installer/macos.sh

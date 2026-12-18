@@ -63,6 +63,20 @@ jobs:
         run: |
           cargo build --locked --release -p opendive-native
           ./native/installer/windows.ps1
+          ./native/installer/windows-msix.ps1
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+          STORE_DISPLAY_NAME: ${{ vars.STORE_DISPLAY_NAME }}
+      # The Store package goes to neither the bucket nor the release: it is downloaded from this run
+      # and handed to Partner Center, which signs it.
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: store-msix
+          path: target/release/store/*.msix
+          if-no-files-found: error
       # The script builds the app for both chips itself.
       - name: macOS disk image
         if: runner.os == 'macOS'

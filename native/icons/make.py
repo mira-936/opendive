@@ -1,8 +1,8 @@
 """Draws opendive's icons from the one drawing in opendive.svg: a white pointer on a blue square.
 
 Run it from this folder after the drawing changes: python make.py. It needs Pillow, and writes
-opendive.ico, opendive.icns and the tray's pictures beside itself. The numbers here are the ones
-in opendive.svg, with its turn worked out; keep the two the same.
+opendive.ico, opendive.icns and the tray's pictures beside itself, and the Store's in store/. The
+numbers here are the ones in opendive.svg, with its turn worked out; keep the two the same.
 """
 
 import math
@@ -66,6 +66,14 @@ def draw(size, plate=True, ink=WHITE, grow=1.0):
     return picture.resize((size, size), Image.LANCZOS)
 
 
+def tile(width, height):
+    """A Store tile: blue to its edges, with the icon's pointer in its middle, a third of its height."""
+    tile = Image.new("RGBA", (width, height), BLUE)
+    pointer = draw(height // 2, plate=False, grow=1.6)
+    tile.alpha_composite(pointer, ((width - pointer.width) // 2, (height - pointer.height) // 2))
+    return tile
+
+
 def main():
     sizes = [16, 20, 24, 32, 40, 48, 64, 256]
     draw(256).save(HERE / "opendive.ico", sizes=[(s, s) for s in sizes], append_images=[draw(s) for s in sizes[:-1]])
@@ -75,6 +83,13 @@ def main():
     draw(32).save(HERE / "tray@2x.png")
     draw(18, plate=False, ink=BLACK, grow=1.6).save(HERE / "tray-template.png")
     draw(36, plate=False, ink=BLACK, grow=1.6).save(HERE / "tray-template@2x.png")
+    # The Microsoft Store package's pictures, under the names its manifest gives them.
+    store = HERE / "store"
+    store.mkdir(exist_ok=True)
+    draw(44).save(store / "Square44x44Logo.png")
+    draw(50).save(store / "StoreLogo.png")
+    tile(150, 150).save(store / "Square150x150Logo.png")
+    tile(310, 150).save(store / "Wide310x150Logo.png")
 
 
 if __name__ == "__main__":
