@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { DownloadForm } from "@/components/download-form";
 import { OpeningSteps } from "@/components/opening-steps";
 import { TextPage } from "@/components/text-page";
+import { WhileisleepCard } from "@/components/whileisleep-card";
 import { captchaSiteKey } from "@/lib/captcha";
 import { installers } from "@/lib/installer-store";
 import { isSystem, SYSTEMS } from "@/lib/installers";
-import { supporters } from "@/lib/supporters";
 
 export const metadata: Metadata = { title: "Download", robots: { index: false } };
 
@@ -21,8 +21,9 @@ export default async function DownloadPage({ params, searchParams }: { params: P
 
   return (
     <TextPage title={`Download for ${SYSTEMS[system].name}`} intro={`Version ${installer.version}`}>
-      <DownloadForm system={system} captchaKey={captchaSiteKey()} again={again} supporters={supporters()} />
+      <DownloadForm system={system} captchaKey={captchaSiteKey()} again={again} />
       <OpeningSteps />
+      <WhileisleepCard />
     </TextPage>
   );
 }

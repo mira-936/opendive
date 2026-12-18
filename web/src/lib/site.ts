@@ -11,8 +11,8 @@ export const REPO_URL = "https://github.com/sourabhsinha396/opendive";
 /** The installers of every version, on GitHub. */
 export const RELEASES_URL = `${REPO_URL}/releases/latest`;
 
-/** Where someone who likes it can give a little. */
-export const COFFEE_URL = "https://buymeacoffee.com/sourabhsinz";
+/** The maker's other product: using it is how to support opendive. */
+export const WHILEISLEEP_URL = "https://whileisleep.chat";
 
 /** How to run it: the part of the README that says so. */
 export const RUN_URL = `${REPO_URL}#run-it`;

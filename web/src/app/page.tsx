@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, Coffee } from "lucide-react";
+import { ArrowRight, MessageCircle } from "lucide-react";
 import { GithubMark } from "@/components/github-mark";
 import { Abilities } from "@/components/landing/abilities";
 import { Demo } from "@/components/landing/demo";
@@ -9,7 +9,7 @@ import { FreeInstaller } from "@/components/landing/free-installer";
 import { Sheet, Title } from "@/components/landing/sheet";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { COFFEE_URL, REPO_URL } from "@/lib/site";
+import { REPO_URL, WHILEISLEEP_URL } from "@/lib/site";
 
 /** The one address search engines should list this page under. */
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -58,8 +58,8 @@ export default function HomePage() {
               <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
                 <GithubMark size={16} /> GitHub
               </a>
-              <a href={COFFEE_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
-                <Coffee size={14} /> Buy me a coffee
+              <a href={WHILEISLEEP_URL} target="_blank" rel="noopener noreferrer" className="btn btn-plain">
+                <MessageCircle size={14} /> Support: use whileisleep
               </a>
             </div>
           </div>
