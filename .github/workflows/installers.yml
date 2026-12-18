@@ -1,7 +1,7 @@
-name: Installers
+﻿name: Installers
 
 # A change to how the installers are built is tried here, so that a release is not the first time it
-# runs. Nothing is kept: a release builds them again and puts them in the bucket.
+# runs. Nothing is kept: a release builds them again and puts them in the bucket and a GitHub release.
 on:
   pull_request:
     paths:
