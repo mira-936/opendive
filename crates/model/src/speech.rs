@@ -52,27 +52,28 @@ impl<T: Transport> SpeechModel<T> {
     /// Asks a server of the person's own whether it has speech at all: many have only chat, and
     /// nobody should speak to one for nothing. The known providers are not asked.
     ///
-    /// The form is sent with no sound in it, so no model is run. A server that has speech says the
-    /// sound is missing, and one that has none says there is nothing at this address.
+    /// It is sent a moment of quiet, and has speech only if it writes that down. A form with no
+    /// sound in it cannot tell: a server with speech refuses it, and so does one that reads every
+    /// request as text, which then refuses the sound too.
     pub fn check(&self) -> Result<(), ModelError> {
         if self.config.provider != Provider::Other {
             return Ok(());
         }
-        let answer = self.send(&form(&self.model, None))?;
-        match answer.status {
+        let answer = self.send(&form(&self.model, &quiet().wav()))?;
+        if let 401 | 403 = answer.status {
+            return answer.json().map(drop);
+        }
+        match answer.json() {
+            Ok(body) if body.get("text").is_some_and(Value::is_string) => Ok(()),
             // Some servers answer 200 with an error inside where they have nothing.
-            200..300 | 404 | 405 | 501 => Err(ModelError::NoVoice(match answer.json() {
-                Err(ModelError::Refused { message, .. } | ModelError::Unreadable(message)) => message,
-                _ => "it took speech with no sound in it".to_owned(),
-            })),
-            401 | 403 => answer.json().map(drop),
-            _ => Ok(()),
+            Err(ModelError::Refused { message, .. }) => Err(ModelError::NoVoice(message)),
+            _ => Err(ModelError::NoVoice(answer.quoted())),
         }
     }
 
     /// The words said in `sound`. Empty when the model heard none.
     pub fn words(&self, sound: &Sound) -> Result<String, ModelError> {
-        let answer = self.send(&form(&self.model, Some(&sound.wav())))?;
+        let answer = self.send(&form(&self.model, &sound.wav()))?;
         let body = answer.json()?;
         if let Some(spent) = Spent::on(&body, self.config.provider) {
             (self.on_spent)(spent);
@@ -92,18 +93,18 @@ impl<T: Transport> SpeechModel<T> {
 }
 
 /// The form a speech endpoint takes: the name of the model, and the sound as a file.
-fn form(model: &str, wav: Option<&[u8]>) -> Vec<u8> {
-    let mut form = format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{model}\r\n").into_bytes();
-    if let Some(wav) = wav {
-        form.extend_from_slice(
-            format!(
-                "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
-            )
-            .as_bytes(),
-        );
-        form.extend_from_slice(wav);
-        form.extend_from_slice(b"\r\n");
-    }
-    form.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+fn form(model: &str, wav: &[u8]) -> Vec<u8> {
+    let mut form = format!(
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{model}\r\n\
+         --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
+    )
+    .into_bytes();
+    form.extend_from_slice(wav);
+    form.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
     form
+}
+
+/// Half a second of quiet: long enough for any server to take, and quick to write down.
+fn quiet() -> Sound {
+    Sound::new(16_000, vec![0; 8_000])
 }
