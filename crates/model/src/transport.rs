@@ -61,7 +61,7 @@ impl Answer {
     }
 
     /// The start of the body, to show in an error.
-    fn quoted(&self) -> String {
+    pub(crate) fn quoted(&self) -> String {
         let body = self.body.trim();
         if body.is_empty() {
             return "the answer was empty".to_owned();

@@ -151,15 +151,15 @@ fn check(transport: &FakeTransport) -> Result<(), ModelError> {
 }
 
 #[test]
-fn a_server_of_ones_own_is_asked_for_speech_without_sending_any_sound() {
-    let transport = FakeTransport::answering(400, r#"{"error":{"message":"No input file found for transcription"}}"#);
+fn a_server_of_ones_own_has_speech_when_it_writes_down_a_moment_of_quiet() {
+    let transport = FakeTransport::answering(200, r#"{"text":""}"#);
 
     assert_eq!(check(&transport), Ok(()));
 
     let posted = transport.posted();
     assert_eq!(posted[0].url, "http://localhost:1234/v1/audio/transcriptions");
     assert!(holds(&posted[0].bytes, b"local-speech"));
-    assert!(!holds(&posted[0].bytes, b"RIFF"));
+    assert!(holds(&posted[0].bytes, b"RIFF"));
 }
 
 #[test]
@@ -168,6 +168,23 @@ fn a_server_with_no_speech_is_said_to_have_none() {
         let error = check(&FakeTransport::answering(status, body)).unwrap_err();
         assert_eq!(error, ModelError::NoVoice("Not found".into()));
     }
+}
+
+/// A server that reads every request as text, as in issue 36: it refuses the sound too.
+#[test]
+fn a_server_that_refuses_the_sound_is_said_to_have_no_speech() {
+    let refused = r#"{"error":{"message":"'utf-8' codec can't decode byte 0x8b in position 243: invalid start byte"}}"#;
+
+    let error = check(&FakeTransport::answering(400, refused)).unwrap_err();
+
+    assert!(matches!(error, ModelError::NoVoice(message) if message.contains("utf-8")));
+}
+
+#[test]
+fn a_server_whose_answer_holds_no_words_is_said_to_have_no_speech() {
+    let error = check(&FakeTransport::answering(200, r#"{"choices":[]}"#)).unwrap_err();
+
+    assert_eq!(error, ModelError::NoVoice(r#"{"choices":[]}"#.into()));
 }
 
 #[test]
