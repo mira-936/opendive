@@ -181,6 +181,23 @@ cargo run -p opendive-model --example hear -- speech.wav
 
 `probe` also takes `pointer`, `controls 3` and `apps`, and `ask` takes `--chatgpt` to ask through your Codex.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [Sourabh Sinha](https://github.com/sourabhsinha396)
+- Approvers: [Sourabh Sinha](https://github.com/sourabhsinha396)
+
+Only installers that this repository's GitHub Actions build from its own source are signed, and each signing is
+approved by hand.
+
+### Privacy
+
+opendive sends nothing to other computers unless you ask it to, with one exception: when it starts, it asks
+opendive.chat whether there is a newer version. Once you pick a model, [What is sent, and where](#what-is-sent-and-where)
+lists what each connection sends.
+
 ## License
 
 Copyright © 2026 Sourabh Sinha.
