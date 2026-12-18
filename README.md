@@ -11,7 +11,7 @@ For Windows and macOS, with any provider and any model.
 
 <sub>The app's own window and pointer, over a made-up Settings window. The voice and the prices are made up too, and a real model takes longer to answer.</sub>
 
-## 100% open source, 100% local
+## 100% open source, 100% local, 0 telemetry
 
 Choose [Ollama](#set-it-up) and the whole setup is local: its model works on your goals, and Whisper writes down what you
 say, both on your own computer. Your voice, your screen and your goals never leave it, and you need no key or account.
