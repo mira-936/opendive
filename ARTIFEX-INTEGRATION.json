@@ -1,0 +1,18 @@
+{
+  "name": "opendive",
+  "upstream": "https://github.com/sourabhsinha396/opendive",
+  "fork": "https://github.com/mira-936/opendive",
+  "source_revision": "b4bbcde1ea471039c50b90dae9d7d5d7d543be62",
+  "license": "MIT",
+  "local_checkout": false,
+  "local_installation": false,
+  "role": "optional computer-use capability inside ARTIFEX",
+  "mcp_route": "artifex_opendive_status",
+  "operational_state": "source-preserved; native execution blocked on Ubuntu",
+  "blockers": [
+    "Upstream currently targets Windows and macOS; Linux native controls require a qualified implementation.",
+    "No supported upstream MCP/headless execution interface was verified.",
+    "Model/agent and operating-system observation/input permissions must be explicitly configured before execution."
+  ],
+  "authorization": "ARTIFEX exact-action approval; source registration does not grant execution permission"
+}
